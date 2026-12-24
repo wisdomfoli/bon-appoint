@@ -18,7 +18,7 @@ test("le nom d'un article suffit à lui trouver une image", () => {
 
 test("les articles d'exemple ont tous une image", () => {
   for (const type of BUSINESS_TYPES)
-    for (const item of examples({ type, name: '', address: '', phone: '', taxId: '', currency: 'XOF', defaultTax: 0, footer: '' }))
+    for (const item of examples({ type, name: '', address: '', phone: '', taxId: '', logo: '', currency: 'XOF', defaultTax: 0, footer: '' }))
       expect(imageUrl(item), item.name).toBeTruthy()
 })
 

@@ -1,9 +1,10 @@
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import express from 'express'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { taxBreakdown } from '../shared/money.ts'
@@ -33,7 +34,7 @@ const state = async () => (await call<State>('GET', '/state')).body
 const find = async (name: string) => (await state()).items.find((i) => i.name === name) as Item
 
 const settings = (type: BusinessType) => ({
-  type, name: 'Test', address: '', phone: '', taxId: '', currency: 'XOF', defaultTax: 1800, footer: '',
+  type, name: 'Test', address: '', phone: '', taxId: '', logo: '', currency: 'XOF', defaultTax: 1800, footer: '',
 })
 const open = (type: BusinessType) => call('PUT', '/settings', { settings: settings(type), examples: true })
 const payment = (lines: { itemId: number; qty: number }[], more = {}) => ({
@@ -172,6 +173,37 @@ describe('boutique', () => {
     const { id: rizId, ...riz } = await find('Riz')
     const svg = `data:image/svg+xml;base64,${Buffer.from('<svg onload="alert(1)"/>').toString('base64')}`
     expect((await call('PUT', `/items/${rizId}`, { ...riz, image: svg })).status).toBe(400)
+  })
+
+  test('une facture garde le logo du jour de la vente', async () => {
+    const jpeg = (byte: number) => `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, byte, 1, 2]).toString('base64')}`
+    const setLogo = async (logo: string) =>
+      (await call<{ logo: string }>('PUT', '/settings', { settings: { ...settings('boutique'), logo }, examples: false })).body.logo
+    const status = async (logo: string) => (await fetch(`${base}/photos/${logo.replace('photo-', '')}`)).status
+
+    const unused = await setLogo(jpeg(1))
+    const first = await setLogo(jpeg(2))
+    expect(await status(unused)).toBe(404)
+    const sale = await call<Sale>('POST', '/sales', payment([{ itemId: (await find('Savon')).id, qty: 1000 }]))
+    expect(sale.body.issuer.logo).toBe(first)
+    const second = await setLogo(jpeg(3))
+    await setLogo('')
+    expect((await state()).settings?.logo).toBe('')
+    expect(await status(first)).toBe(200)
+    expect(await status(second)).toBe(404)
+  })
+
+  test('la sauvegarde téléchargée est une base complète', async () => {
+    const res = await fetch(`${base}/backup`)
+    expect(res.headers.get('content-disposition')).toMatch(/caisse-\d{4}-\d\d-\d\d\.db/)
+    const dir = mkdtempSync(join(tmpdir(), 'caisse-test-'))
+    const file = join(dir, 'copie.db')
+    writeFileSync(file, Buffer.from(await res.arrayBuffer()))
+    const copy = new DatabaseSync(file)
+    expect(copy.prepare('SELECT count(*) AS n FROM items').get()).toEqual({ n: (await state()).items.length })
+    copy.close()
+    rmSync(dir, { recursive: true })
+    expect((await fetch(`${base}/backup`, { headers: { origin: 'https://ailleurs.example' } })).status).toBe(403)
   })
 
   test('les entrées invalides et les autres sites sont refusés', async () => {

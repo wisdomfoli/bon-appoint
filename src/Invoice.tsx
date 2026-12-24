@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { taxBreakdown } from '../shared/money.ts'
 import type { Sale } from '../shared/types.ts'
+import { imageUrl } from './images.ts'
 import { dateTime, money, PAYMENT_NAMES, percent, qtyUnit } from './format.ts'
 
 type Format = 'a4' | 'rouleau'
@@ -14,6 +15,7 @@ function Paper({ sale, format }: { sale: Sale; format: Format }) {
   return (
     <article className={`paper ${format}`}>
       <header>
+        {issuer.logo && <img src={imageUrl({ image: issuer.logo, name: '' })} alt="" />}
         <h3>{issuer.name}</h3>
         {issuer.address && <p>{issuer.address}</p>}
         {issuer.phone && <p>Tél. {issuer.phone}</p>}
@@ -87,8 +89,15 @@ export function Invoice({ sale, children }: { sale: Sale; children?: ReactNode }
     if (!printing) return
     const done = () => setPrinting(null)
     window.addEventListener('afterprint', done)
-    window.print()
-    return () => window.removeEventListener('afterprint', done)
+    let cancelled = false
+    // Sans cette attente, le logo peut manquer sur le papier.
+    void Promise.allSettled([...document.querySelectorAll<HTMLImageElement>('.print img')].map((img) => img.decode())).then(
+      () => cancelled || window.print(),
+    )
+    return () => {
+      cancelled = true
+      window.removeEventListener('afterprint', done)
+    }
   }, [printing])
 
   return (

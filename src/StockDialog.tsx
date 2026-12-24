@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Item, LineInput, StockAction } from '../shared/types.ts'
 import { api, message } from './api.ts'
+import { BusyButton } from './BusyButton.tsx'
 import { Dialog } from './Dialog.tsx'
 import { parse, qtyUnit } from './format.ts'
 
@@ -14,7 +15,7 @@ const TEXT: Record<StockAction, { title: string; help: string; submit: string }>
   },
 }
 
-type Props = { action: StockAction; items: Item[]; refresh: () => Promise<void>; onClose: () => void }
+type Props = { action: StockAction; items: Item[]; refresh: (done?: string) => Promise<void>; onClose: () => void }
 
 export function StockDialog({ action, items, refresh, onClose }: Props) {
   const [values, setValues] = useState<Record<number, string>>({})
@@ -35,7 +36,7 @@ export function StockDialog({ action, items, refresh, onClose }: Props) {
     setBusy(true)
     try {
       await api('POST', '/stock', { action, lines, note })
-      await refresh()
+      await refresh('Stock enregistré.')
       onClose()
     } catch (err) {
       setError(message(err))
@@ -94,9 +95,9 @@ export function StockDialog({ action, items, refresh, onClose }: Props) {
             {error}
           </p>
         )}
-        <button className="primary" disabled={busy || !tracked.length}>
+        <BusyButton className="primary" busy={busy} disabled={!tracked.length}>
           {TEXT[action].submit}
-        </button>
+        </BusyButton>
       </form>
     </Dialog>
   )

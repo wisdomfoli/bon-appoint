@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { z } from 'zod'
 import { BUSINESS_TYPES, CURRENCIES, PAYMENTS, STOCK_ACTIONS } from '../shared/types.ts'
@@ -13,22 +16,25 @@ const soldQty = z.int().positive('La quantité doit être positive.').max(10_000
 const stockQty = z.int().min(0).max(1_000_000_000)
 const tax = z.int().min(0).max(10_000)
 
+// Le navigateur réduit la photo et l'envoie en JPEG : « /9j/ » est le début de tout fichier JPEG.
+const PHOTO = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/
+const image = text(400_000).refine((v) => v.length <= 30 || PHOTO.test(v), 'Cette image est illisible.')
+
 const settingsBody = z.object({
   type: z.enum(BUSINESS_TYPES),
   name: required(80, 'Donnez un nom à votre commerce.'),
   address: text(200),
   phone: text(40),
   taxId: text(60),
+  logo: image,
   currency: z.enum(CURRENCIES),
   defaultTax: tax,
   footer: text(300),
 })
-// Le navigateur réduit la photo et l'envoie en JPEG : « /9j/ » est le début de tout fichier JPEG.
-const PHOTO = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/
 const itemBody = z.object({
   name: required(80, "Donnez un nom à l'article."),
   category: required(40, 'Donnez une catégorie.'),
-  image: text(400_000).refine((v) => v.length <= 30 || PHOTO.test(v), 'Cette photo est illisible.'),
+  image,
   barcode: text(60),
   price,
   tax,
@@ -92,8 +98,24 @@ export function createApi(db: Db) {
   api.get('/state', (_req, res) => void res.json(shop.getState(db)))
   api.put('/settings', (req, res) => {
     const { settings, examples } = z.object({ settings: settingsBody, examples: z.boolean() }).parse(req.body)
-    shop.saveSettings(db, settings, examples)
-    res.json({})
+    res.json(shop.saveSettings(db, settings, examples))
+  })
+
+  // Une copie faite par SQLite reste cohérente même si une vente arrive en même temps.
+  api.get('/backup', (_req, res, next) => {
+    const dir = mkdtempSync(join(tmpdir(), 'caisse-'))
+    const clean = () => rmSync(dir, { recursive: true, force: true })
+    try {
+      const file = join(dir, 'caisse.db')
+      db.prepare('VACUUM INTO ?').run(file)
+      res.download(file, `caisse-${new Date().toLocaleDateString('sv')}.db`, (err) => {
+        clean()
+        if (err && !res.headersSent) next(err)
+      })
+    } catch (err) {
+      clean()
+      throw err
+    }
   })
 
   api.post('/items', (req, res) => {

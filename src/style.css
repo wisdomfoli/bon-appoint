@@ -14,7 +14,8 @@
   --rail: 5.75rem;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   color-scheme: light;
-  font: 400 1rem/1.45 Lato, system-ui, sans-serif;
+  font: 400 1rem/1.45 Montserrat, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
   background: var(--paper);
 }
@@ -37,26 +38,30 @@ fieldset {
   border: 0;
   min-width: 0;
 }
+/* Montserrat est large : un cran plus petit, sans réduire les zones à toucher. */
+body {
+  font-size: 0.9375rem;
+}
 ul {
   list-style: none;
 }
 h1 {
   font-size: 1.5rem;
   line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 h2 {
   font-size: 1.125rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 b {
-  font-weight: 700;
+  font-weight: 600;
 }
 small {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--soft);
 }
 svg {
@@ -81,7 +86,7 @@ button {
   border: 1px solid #d3d6db;
   border-radius: 10px;
   background: var(--paper);
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   touch-action: manipulation;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.14s var(--ease-out);
@@ -122,6 +127,15 @@ button.danger {
 }
 button.danger:hover:enabled {
   background: var(--alert-bg);
+}
+button.primary.danger,
+button.primary.danger:hover:enabled {
+  border-color: var(--alert);
+  background: var(--alert);
+  color: #fff;
+}
+button.primary.danger:hover:enabled {
+  filter: brightness(0.9);
 }
 button.round {
   width: 2.75rem;
@@ -175,14 +189,61 @@ label:has(input[type='radio']:focus-visible) {
   border-radius: 12px;
   background: var(--alert-bg);
   color: var(--alert);
-  font-weight: 700;
+  font-weight: 600;
 }
 .error li {
   font-weight: 400;
 }
-.done {
-  color: var(--green);
-  font-weight: 700;
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  border: 1px solid #d3d6db;
+  border-radius: 10px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+.button:hover {
+  border-color: var(--field);
+}
+button > span[aria-live] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+button.primary[aria-busy='true'] {
+  border-color: var(--green);
+  background: var(--green);
+  color: #fff;
+  cursor: progress;
+}
+.spin {
+  animation: spin 0.7s linear infinite;
+}
+
+/* Confirmation brève, en haut : le bas est pris par le menu et la commande sur téléphone */
+.notice {
+  position: fixed;
+  inset: 1rem 1rem auto;
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+.notice p {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1.1rem;
+  border-radius: 10px;
+  background: var(--ink);
+  box-shadow: 0 8px 24px rgb(22 24 29 / 0.2);
+  color: #fff;
+  font-weight: 600;
+  transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
 }
 .empty {
   padding: 2.5rem 1rem;
@@ -200,7 +261,7 @@ label:has(input[type='radio']:focus-visible) {
   border-radius: 8px;
   background: var(--canvas);
   color: var(--soft);
-  font-weight: 700;
+  font-weight: 600;
   overflow: hidden;
 }
 .thumb img {
@@ -214,6 +275,19 @@ label:has(input[type='radio']:focus-visible) {
   height: 100%;
   object-fit: cover;
   mix-blend-mode: normal;
+}
+.thumb.own img,
+.logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: normal;
+}
+.thumb.own:has(img),
+.logo.own {
+  padding: 0.2rem;
+  border: 1px solid var(--line);
+  background: #fff;
 }
 .thumb svg {
   font-size: 1.75rem;
@@ -244,6 +318,10 @@ label:has(input[type='radio']:focus-visible) {
   border-radius: 10px;
   background: var(--ink);
   color: #fff;
+}
+.logo.own {
+  width: 3.75rem;
+  height: 3.75rem;
 }
 .logo svg {
   font-size: 1.6rem;
@@ -405,7 +483,7 @@ label:has(input[type='radio']:focus-visible) {
 }
 .keys .out {
   color: var(--alert);
-  font-weight: 700;
+  font-weight: 600;
 }
 .keys i {
   position: absolute;
@@ -501,13 +579,15 @@ label:has(input[type='radio']:focus-visible) {
   height: 4rem;
 }
 .ticket li > span:not(.thumb) {
-  grid-column: 2 / -1;
+  grid-column: 2;
 }
 .ticket li b {
-  font-weight: 700;
+  grid-area: 1 / 3;
+  font-weight: 600;
   white-space: nowrap;
 }
 .ticket li div {
+  grid-area: 2 / 2 / auto / -1;
   display: flex;
   align-items: center;
 }
@@ -525,7 +605,7 @@ label:has(input[type='radio']:focus-visible) {
   padding: 0;
   border-color: transparent;
   background: none;
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
 }
 .ticket li input:hover:not(:focus) {
@@ -537,7 +617,7 @@ label:has(input[type='radio']:focus-visible) {
 .ticket label {
   display: grid;
   gap: 0.3rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 .ticket input {
   font-weight: 400;
@@ -552,7 +632,7 @@ p.total {
 .total b {
   font-size: 1.75rem;
   line-height: 1.15;
-  font-weight: 700;
+  font-weight: 600;
 }
 .ticket .primary {
   min-height: 3.5rem;
@@ -585,7 +665,7 @@ p.total {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 .scroll {
   overflow-x: auto;
@@ -629,7 +709,7 @@ p.total {
   border-radius: 6px;
   background: var(--alert-bg);
   color: var(--alert);
-  font-weight: 700;
+  font-weight: 600;
 }
 .day {
   display: grid;
@@ -655,7 +735,7 @@ p.total {
   grid-column: 1 / -1;
   font-size: 1.25rem;
   line-height: 1.2;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 .day div:first-child dd {
@@ -707,7 +787,7 @@ p.total {
   display: grid;
   align-content: start;
   gap: 0.35rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 .form label small {
   font-weight: 400;
@@ -729,7 +809,7 @@ p.total {
 legend {
   padding: 0;
   margin-bottom: 0.5rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 .types {
   display: grid;
@@ -764,7 +844,7 @@ legend {
 }
 .types b {
   font-size: 1.125rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 .types span {
   font-size: 0.9375rem;
@@ -866,7 +946,7 @@ legend {
 .form input[data-focus] {
   min-height: 3.75rem;
   font-size: 1.625rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 .notes {
   display: grid;
@@ -884,13 +964,13 @@ legend {
   padding: 0.75rem 1.1rem;
   border-radius: 10px;
   background: var(--canvas);
-  font-weight: 700;
+  font-weight: 600;
 }
 .display b {
   margin-left: auto;
   font-size: 1.875rem;
   line-height: 1.2;
-  font-weight: 700;
+  font-weight: 600;
 }
 .paid {
   display: flex;
@@ -899,7 +979,7 @@ legend {
   gap: 0.5rem;
   color: var(--green);
   font-size: 1.125rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 .paid svg {
   font-size: 1.5rem;
@@ -937,12 +1017,57 @@ legend {
 }
 summary {
   padding: 0.5rem 0;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--green);
   cursor: pointer;
 }
 summary + .form {
   padding-top: 0.75rem;
+}
+
+/* Aide */
+.help {
+  display: grid;
+}
+.help details {
+  border-bottom: 1px solid var(--line);
+}
+.help summary {
+  padding-block: 0.9rem;
+  color: var(--ink);
+}
+.help :is(ol, ul) {
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: revert;
+}
+.help details > :not(summary) {
+  margin-bottom: 1rem;
+  color: var(--soft);
+}
+.help li + li {
+  margin-top: 0.4rem;
+}
+.help b {
+  color: var(--ink);
+}
+.help > button {
+  min-height: 3rem;
+  margin-top: 1.5rem;
+}
+
+/* Sauvegarde */
+.backup {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.backup p {
+  max-width: 38rem;
+  color: var(--soft);
 }
 
 /* Fenêtres */
@@ -989,6 +1114,33 @@ dialog .actions .primary {
   font-size: 1.125rem;
 }
 
+/* « Nouvelle » et « Supprimer » tiennent à côté du titre. */
+.ticket > header {
+  gap: 0.25rem;
+}
+.ticket > header button {
+  padding-inline: 0.4rem;
+  font-size: 0.8125rem;
+}
+
+/* Confirmation */
+dialog:has(> .confirm) {
+  width: min(27rem, calc(100vw - 1.5rem));
+}
+.confirm {
+  display: grid;
+  gap: 1.5rem;
+}
+.confirm p {
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.confirm .actions button {
+  flex: 1;
+  min-height: 3rem;
+  font-size: inherit;
+}
+
 /* Facture */
 .paper {
   display: grid;
@@ -1002,6 +1154,14 @@ dialog .actions .primary {
   padding: 1.25rem;
   border: 1px solid var(--line);
   font-size: 0.875rem;
+}
+.paper header img {
+  display: block;
+  max-width: 12em;
+  height: 4.5em;
+  margin-bottom: 0.6em;
+  object-fit: contain;
+  object-position: left;
 }
 .paper h3 {
   font-size: 1.35em;
@@ -1042,7 +1202,7 @@ dialog .actions .primary {
 }
 .paper dl .total {
   font-size: 1.4em;
-  font-weight: 700;
+  font-weight: 600;
 }
 .print {
   display: none;
@@ -1086,13 +1246,13 @@ dialog .actions .primary {
     background: var(--green);
     box-shadow: 0 8px 24px rgb(22 24 29 / 0.2);
     color: #fff;
-    font-weight: 700;
+    font-weight: 600;
     text-decoration: none;
   }
   .to-ticket b {
     margin-left: auto;
     font-size: 1.125rem;
-    font-weight: 700;
+    font-weight: 600;
   }
   .setup {
     grid-template-columns: minmax(0, 1fr);
@@ -1155,8 +1315,16 @@ dialog .actions .primary {
   .number small {
     display: block;
   }
+  .scroll .list {
+    font-size: 0.8125rem;
+  }
+  .low {
+    display: block;
+    width: fit-content;
+    margin-left: auto;
+  }
   .list :is(th, td) {
-    padding-inline: 0.75rem;
+    padding-inline: 0.6rem;
   }
   .day {
     grid-template-columns: minmax(0, 1fr);
@@ -1187,6 +1355,125 @@ dialog .actions .primary {
   border-color: var(--green);
 }
 
+/* Calendrier flatpickr, aux couleurs de la caisse */
+.date {
+  position: relative;
+}
+.date svg {
+  position: absolute;
+  left: 0.9rem;
+  color: var(--soft);
+}
+.head .date input {
+  width: 17rem;
+  padding-left: 2.6rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+@media (max-width: 40rem) {
+  .head .date,
+  .head .date input {
+    width: 100%;
+  }
+}
+.flatpickr-calendar.flatpickr-calendar {
+  width: 20rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(22 24 29 / 0.14);
+  font: inherit;
+}
+.flatpickr-calendar.flatpickr-calendar :is(.flatpickr-days, .dayContainer) {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+.flatpickr-calendar.flatpickr-calendar::before,
+.flatpickr-calendar.flatpickr-calendar::after {
+  display: none;
+}
+.flatpickr-calendar .flatpickr-months {
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.flatpickr-calendar .flatpickr-months .flatpickr-month {
+  height: 2.75rem;
+  color: var(--ink);
+}
+.flatpickr-calendar .flatpickr-current-month {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0;
+  font-size: 1rem;
+}
+.flatpickr-calendar .flatpickr-current-month span.cur-month {
+  font-weight: 600;
+}
+.flatpickr-calendar .flatpickr-current-month span.cur-month::first-letter {
+  text-transform: uppercase;
+}
+.flatpickr-calendar .flatpickr-current-month input.cur-year {
+  min-height: 0;
+  padding: 0 0 0 0.35rem;
+  border: 0;
+  font-weight: 600;
+}
+.flatpickr-calendar .flatpickr-months :is(.flatpickr-prev-month, .flatpickr-next-month) {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  top: 0.75rem;
+  border-radius: 10px;
+}
+.flatpickr-calendar .flatpickr-months .flatpickr-prev-month {
+  left: 0.75rem;
+}
+.flatpickr-calendar .flatpickr-months .flatpickr-next-month {
+  right: 0.75rem;
+}
+.flatpickr-calendar .flatpickr-months :is(.flatpickr-prev-month, .flatpickr-next-month):hover {
+  background: var(--canvas);
+}
+.flatpickr-calendar .flatpickr-months :is(.flatpickr-prev-month, .flatpickr-next-month):hover svg {
+  fill: var(--ink);
+}
+.flatpickr-calendar span.flatpickr-weekday {
+  color: var(--soft);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.flatpickr-calendar .flatpickr-day {
+  max-width: none;
+  height: 2.6rem;
+  border: 0;
+  border-radius: 10px;
+  color: var(--ink);
+  line-height: 2.6rem;
+}
+.flatpickr-calendar .flatpickr-day:is(.prevMonthDay, .nextMonthDay) {
+  color: var(--soft);
+}
+.flatpickr-calendar .flatpickr-day:is(:hover, :focus) {
+  background: var(--canvas);
+}
+.flatpickr-calendar .flatpickr-day.today {
+  box-shadow: inset 0 0 0 1px var(--field);
+}
+.flatpickr-calendar .flatpickr-day.selected {
+  background: var(--green);
+  box-shadow: none;
+  color: #fff;
+}
+.flatpickr-calendar .flatpickr-day.flatpickr-disabled {
+  background: none;
+  color: #b4b8c0;
+}
+
 /* Mouvements : courts, et jamais sur les montants, qu'on est en train de lire */
 .page,
 .till,
@@ -1208,6 +1495,7 @@ dialog::backdrop {
   .ticket li,
   .orders button,
   .to-ticket,
+  .notice p,
   dialog[open],
   dialog[open]::backdrop {
     opacity: 0;
@@ -1245,6 +1533,9 @@ dialog::backdrop {
     .to-ticket {
       transform: translateY(100%);
     }
+    .notice p {
+      transform: translateY(-8px);
+    }
     dialog[open] {
       transform: translateY(16px) scale(0.97);
     }
@@ -1253,6 +1544,11 @@ dialog::backdrop {
 @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
   .keys button:hover img {
     transform: scale(1.04);
+  }
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
   }
 }
 @keyframes pop {

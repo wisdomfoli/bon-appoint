@@ -2,7 +2,8 @@ import { CameraIcon, MagicWandIcon, TrashIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import type { Item, ItemInput, Settings, StockMove } from '../shared/types.ts'
 import { api, message } from './api.ts'
-import { Dialog } from './Dialog.tsx'
+import { BusyButton } from './BusyButton.tsx'
+import { ConfirmDialog, Dialog } from './Dialog.tsx'
 import { dateTime, input, moneyFactor, parse, qtyUnit } from './format.ts'
 import { IMAGES, shrinkPhoto } from './images.ts'
 import { Thumb } from './Thumb.tsx'
@@ -11,7 +12,7 @@ const REASONS: Record<StockMove['reason'], string> = {
   vente: 'Vente', retour: 'Retour', reception: 'Réception', perte: 'Perte', inventaire: 'Inventaire',
 }
 
-type Props = { settings: Settings; items: Item[]; item: Item | null; refresh: () => Promise<void>; onClose: () => void }
+type Props = { settings: Settings; items: Item[]; item: Item | null; refresh: (done?: string) => Promise<void>; onClose: () => void }
 
 export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
   const factor = moneyFactor(settings.currency)
@@ -26,6 +27,7 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
   const [moves, setMoves] = useState<StockMove[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const hasRecipe = recipe.length > 0
   const ingredients = items.filter((i) => i.active && i.tracked && !i.recipe.length && i.id !== item?.id)
 
@@ -55,7 +57,7 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
     try {
       if (item) await api('PUT', `/items/${item.id}`, body)
       else await api('POST', '/items', { item: body, stock })
-      await refresh()
+      await refresh('Article enregistré.')
       onClose()
     } catch (err) {
       setError(message(err))
@@ -74,11 +76,10 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
   }
 
   async function remove() {
-    if (!confirm(`Supprimer « ${item!.name} » et son historique de stock ? C'est définitif.`)) return
     setBusy(true)
     try {
       await api('DELETE', `/items/${item!.id}`)
-      await refresh()
+      await refresh('Article supprimé.')
       onClose()
     } catch (err) {
       setError(message(err))
@@ -254,16 +255,16 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
             {error}
           </p>
         )}
-        <button className="primary" disabled={busy}>
+        <BusyButton className="primary" busy={busy}>
           {item ? "Enregistrer l'article" : "Ajouter l'article"}
-        </button>
+        </BusyButton>
         {item && (
           <div className="actions">
             <button className="quiet" data-archive="1" disabled={busy}>
               {item.active ? 'Archiver' : 'Remettre en vente'}
             </button>
             {!item.sold && (
-              <button type="button" className="quiet danger" disabled={busy} onClick={remove}>
+              <button type="button" className="quiet danger" disabled={busy} onClick={() => setDeleting(true)}>
                 <TrashIcon aria-hidden /> Supprimer
               </button>
             )}
@@ -291,6 +292,15 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
             </tbody>
           </table>
         </details>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Supprimer cet article ?"
+          text={`« ${item!.name} » et son historique de stock seront effacés. C'est définitif.`}
+          action="Supprimer"
+          onConfirm={remove}
+          onClose={() => setDeleting(false)}
+        />
       )}
     </Dialog>
   )

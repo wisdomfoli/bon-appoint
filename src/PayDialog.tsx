@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { PAYMENTS, type Payment, type Sale, type Settings, type Shortage } from '../shared/types.ts'
 import { api, ApiError, message } from './api.ts'
 import type { Cart } from './App.tsx'
+import { BusyButton } from './BusyButton.tsx'
 import { Dialog } from './Dialog.tsx'
 import { input, money, moneyFactor, parse, PAYMENT_NAMES, qtyUnit } from './format.ts'
 import { PAYMENT_ICONS } from './icons.ts'
@@ -131,13 +132,13 @@ export function PayDialog({ settings, cart, total, onPaid, onClose }: Props) {
           </div>
         )}
         {shortages.length > 0 ? (
-          <button type="button" className="primary" disabled={busy || missing} onClick={() => submit(true)}>
+          <BusyButton type="button" className="primary" busy={busy} disabled={missing} onClick={() => submit(true)}>
             Vendre quand même
-          </button>
+          </BusyButton>
         ) : (
-          <button className="primary" disabled={busy || missing}>
+          <BusyButton className="primary" busy={busy} disabled={missing}>
             Valider le paiement
-          </button>
+          </BusyButton>
         )}
       </form>
     </Dialog>

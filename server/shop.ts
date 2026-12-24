@@ -37,7 +37,8 @@ const now = () => new Date().toISOString()
 
 export function getSettings(db: Db): Settings | null {
   const row = one<{ json: string }>(db, 'SELECT json FROM settings')
-  return row ? JSON.parse(row.json) : null
+  // Les réglages et factures d'une version plus ancienne n'ont pas de logo.
+  return row ? { logo: '', ...JSON.parse(row.json) } : null
 }
 
 export function getItems(db: Db): Item[] {
@@ -73,7 +74,7 @@ function toSale(db: Db, row: Omit<Sale, 'issuer' | 'lines'> & { issuer: string }
     'SELECT name, unit, qty, price, tax, total FROM sale_lines WHERE saleId = ? ORDER BY id',
     row.id,
   )
-  return { ...row, issuer: JSON.parse(row.issuer), lines }
+  return { ...row, issuer: { logo: '', ...JSON.parse(row.issuer) }, lines }
 }
 
 export function getSale(db: Db, id: number): Sale {
@@ -101,8 +102,9 @@ export function getMoves(db: Db, itemId: number): StockMove[] {
 
 // --- Réglages et articles ---
 
-export function saveSettings(db: Db, settings: Settings, withExamples: boolean) {
-  transaction(db, () => {
+export function saveSettings(db: Db, input: Settings, withExamples: boolean): Settings {
+  return transaction(db, () => {
+    const settings = { ...input, logo: storePhoto(db, input.logo) }
     const previous = getSettings(db)
     const hasItems = !!one(db, 'SELECT 1 FROM items LIMIT 1')
     if (previous && hasItems && previous.currency !== settings.currency)
@@ -117,6 +119,8 @@ export function saveSettings(db: Db, settings: Settings, withExamples: boolean) 
         ids.set(item.name, insertItem(db, { ...item, recipe }, stock))
       }
     }
+    dropUnusedPhotos(db)
+    return settings
   })
 }
 
@@ -153,22 +157,26 @@ export function getPhoto(db: Db, id: number): Buffer {
 }
 
 /** Range une nouvelle photo et la remplace par sa clé. */
-function storePhoto(db: Db, input: ItemInput): ItemInput {
-  if (!input.image.startsWith('data:')) return input
-  const data = Buffer.from(input.image.slice(input.image.indexOf(',') + 1), 'base64')
+function storePhoto(db: Db, image: string): string {
+  if (!image.startsWith('data:')) return image
+  const data = Buffer.from(image.slice(image.indexOf(',') + 1), 'base64')
   const { lastInsertRowid } = db.prepare('INSERT INTO photos (data) VALUES (?)').run(data)
-  return { ...input, image: `photo-${lastInsertRowid}` }
+  return `photo-${lastInsertRowid}`
 }
 
+/** Une facture émise garde son logo, même après un changement dans les réglages. */
 const dropUnusedPhotos = (db: Db) =>
-  db.exec("DELETE FROM photos WHERE 'photo-' || id NOT IN (SELECT image FROM items)")
+  db.exec(`DELETE FROM photos WHERE 'photo-' || id NOT IN (
+    SELECT image FROM items
+    UNION SELECT coalesce(json ->> 'logo', '') FROM settings
+    UNION SELECT coalesce(issuer ->> 'logo', '') FROM sales)`)
 
 function insertItem(db: Db, input: ItemInput, stock: number): number {
   checkItem(db, null, input)
   const id = Number(
     db
       .prepare(`INSERT INTO items (${COLUMNS.join()}) VALUES (${COLUMNS.map(() => '?').join()})`)
-      .run(...columnValues(storePhoto(db, input))).lastInsertRowid,
+      .run(...columnValues({ ...input, image: storePhoto(db, input.image) })).lastInsertRowid,
   )
   writeRecipe(db, id, input)
   if (input.tracked && stock) move(db, id, stock, 'inventaire', 'Stock de départ')
@@ -183,7 +191,7 @@ export function updateItem(db: Db, id: number, input: ItemInput) {
     if (!one(db, 'SELECT 1 FROM items WHERE id = ?', id)) throw new ShopError(404, 'Article introuvable.')
     checkItem(db, id, input)
     db.prepare(`UPDATE items SET ${COLUMNS.map((c) => `${c} = ?`).join()} WHERE id = ?`).run(
-      ...columnValues(storePhoto(db, input)), id,
+      ...columnValues({ ...input, image: storePhoto(db, input.image) }), id,
     )
     writeRecipe(db, id, input)
     dropUnusedPhotos(db)

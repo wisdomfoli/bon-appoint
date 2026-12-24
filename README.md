@@ -19,18 +19,23 @@ npm start
 
 Ouvrir ensuite <http://localhost:4300>.
 
+Sur Mac, un double-clic sur `Caisse.command` fait tout cela et ouvre le navigateur. Gardez la fenêtre du terminal ouverte pendant la vente : la fermer arrête la caisse. Si macOS bloque le fichier parce qu'il vient d'internet, autorisez-le dans Réglages Système, Confidentialité et sécurité.
+
+Windows n'est pas pris en charge pour l'instant.
+
 | Commande | Effet |
 | --- | --- |
 | `npm start` | Construit et lance la version finale |
 | `npm run dev` | Lance la version de développement |
 | `npm test` | Tests : calculs, ventes, stock, avoirs |
+| `npm run test:e2e` | Parcours complet dans Google Chrome, sur une base d'essai |
 | `npm run typecheck`, `npm run lint` | Vérifications du code |
 
 Variables facultatives : `PORT` (4300 par défaut) et `CAISSE_DATA` (dossier des données, `data` par défaut).
 
 ## Données et sauvegardes
 
-Tout est dans `data/caisse.db`, photos des articles comprises. Une copie datée est créée chaque jour dans `data/sauvegardes`. Ces copies sont sur le même disque : recopiez-les régulièrement sur une clé ou dans le cloud.
+Tout est dans `data/caisse.db`, photos et logo compris. Une copie datée est créée chaque jour dans `data/sauvegardes`. Ces copies sont sur le même disque : dans Réglages, « Télécharger une sauvegarde » donne un fichier à garder sur une clé ou dans le cloud.
 
 Pour restaurer : arrêter la caisse, supprimer `caisse.db-wal` et `caisse.db-shm`, remplacer `caisse.db` par la copie choisie, relancer.
 

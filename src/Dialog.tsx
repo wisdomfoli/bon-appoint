@@ -17,6 +17,8 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
+        // React fait remonter l'événement : la fenêtre du dessous se fermerait aussi.
+        e.stopPropagation()
         onClose()
       }}
     >
@@ -28,5 +30,32 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       </header>
       {children}
     </dialog>
+  )
+}
+
+export type Question = { title: string; text: string; action: string; onConfirm: () => void }
+
+/** Demande un accord avant une perte. Le bouton sûr a le focus : Entrée n'efface rien par accident. */
+export function ConfirmDialog({ title, text, action, onConfirm, onClose }: Question & { onClose: () => void }) {
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <div className="confirm">
+        <p>{text}</p>
+        <div className="actions">
+          <button data-focus onClick={onClose}>
+            Annuler
+          </button>
+          <button
+            className="primary danger"
+            onClick={() => {
+              onClose()
+              onConfirm()
+            }}
+          >
+            {action}
+          </button>
+        </div>
+      </div>
+    </Dialog>
   )
 }

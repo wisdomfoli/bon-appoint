@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["server", "shared", "src", "vite.config.ts"]
+  "include": ["server", "shared", "src", "e2e", "vite.config.ts", "playwright.config.ts"]
 }

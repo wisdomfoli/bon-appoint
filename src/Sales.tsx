@@ -1,19 +1,24 @@
-import { WalletIcon } from '@phosphor-icons/react'
-import { useCallback, useEffect, useState } from 'react'
+import { CalendarBlankIcon, WalletIcon } from '@phosphor-icons/react'
+import flatpickr from 'flatpickr'
+import 'flatpickr/dist/flatpickr.min.css'
+import { French } from 'flatpickr/dist/l10n/fr.js'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { PAYMENTS, type Sale, type Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
+import { BusyButton } from './BusyButton.tsx'
 import { Dialog } from './Dialog.tsx'
 import { money, PAYMENT_NAMES, time } from './format.ts'
 import { PAYMENT_ICONS } from './icons.ts'
 import { Invoice } from './Invoice.tsx'
 
-const today = () => new Date().toLocaleDateString('sv')
+const isoDay = (date: Date) => date.toLocaleDateString('sv')
 
-export function Sales({ settings, refresh }: { settings: Settings; refresh: () => Promise<void> }) {
-  const [day, setDay] = useState(today)
+export function Sales({ settings, refresh }: { settings: Settings; refresh: (done?: string) => Promise<void> }) {
+  const [day, setDay] = useState(() => isoDay(new Date()))
   const [sales, setSales] = useState<Sale[] | null>(null)
   const [selected, setSelected] = useState<Sale | null>(null)
   const [cancelling, setCancelling] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [requestId, setRequestId] = useState('')
   const [error, setError] = useState('')
   const fmt = (amount: number) => money(amount, settings.currency)
@@ -28,6 +33,22 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: () =
   }, [day])
   useEffect(() => void load(), [load])
 
+  const dayRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const picker = flatpickr(dayRef.current!, {
+      locale: French,
+      dateFormat: 'l j F Y',
+      defaultDate: 'today',
+      maxDate: 'today',
+      monthSelectorType: 'static',
+      disableMobile: true,
+      // La caisse peut rester ouverte après minuit.
+      onOpen: (_dates, _text, self) => self.set('maxDate', 'today'),
+      onChange: ([date]) => date && setDay(isoDay(date)),
+    })
+    return () => picker.destroy()
+  }, [])
+
   const close = () => {
     setSelected(null)
     setCancelling(false)
@@ -35,6 +56,7 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: () =
   }
 
   async function cancel(form: FormData) {
+    setBusy(true)
     try {
       const credit = await api<Sale>('POST', `/sales/${selected!.id}/refund`, {
         requestId,
@@ -46,6 +68,8 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: () =
       await Promise.all([load(), refresh()])
     } catch (err) {
       setError(message(err))
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -54,9 +78,9 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: () =
     <main className="page">
       <div className="head">
         <h1>Ventes</h1>
-        <label>
-          Jour
-          <input type="date" value={day} max={today()} onChange={(e) => e.target.value && setDay(e.target.value)} />
+        <label className="date">
+          <CalendarBlankIcon aria-hidden />
+          <input ref={dayRef} aria-label="Jour affiché" />
         </label>
       </div>
       {error && !selected && (
@@ -152,7 +176,9 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: () =
                   {error}
                 </p>
               )}
-              <button className="primary">Créer l'avoir</button>
+              <BusyButton className="primary" busy={busy}>
+                Créer l'avoir
+              </BusyButton>
             </form>
           )}
         </Dialog>

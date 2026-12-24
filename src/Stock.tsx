@@ -8,7 +8,7 @@ import { Thumb } from './Thumb.tsx'
 
 const isLow = (i: Item) => i.active && i.tracked && i.stock <= i.alertAt
 
-export function Stock({ settings, items, refresh }: { settings: Settings; items: Item[]; refresh: () => Promise<void> }) {
+export function Stock({ settings, items, refresh }: { settings: Settings; items: Item[]; refresh: (done?: string) => Promise<void> }) {
   const [chosen, setFilter] = useState<'actifs' | 'bas' | 'archives'>('actifs')
   const [editing, setEditing] = useState<Item | 'new' | null>(null)
   const [action, setAction] = useState<StockAction | null>(null)

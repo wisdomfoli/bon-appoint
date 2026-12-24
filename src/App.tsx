@@ -1,9 +1,11 @@
-import { ChartBarIcon, GearSixIcon, PackageIcon, ShoppingCartIcon, type Icon } from '@phosphor-icons/react'
+import { ChartBarIcon, CheckCircleIcon, DownloadSimpleIcon, GearSixIcon, PackageIcon, QuestionIcon, ShoppingCartIcon, type Icon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import type { LineInput, State } from '../shared/types.ts'
 import welcome from './accueil.webp'
 import { api, message } from './api.ts'
+import { Help } from './Help.tsx'
 import { TYPE_ICONS } from './icons.ts'
+import { imageUrl } from './images.ts'
 import { Sales } from './Sales.tsx'
 import { SettingsForm } from './SettingsForm.tsx'
 import { Stock } from './Stock.tsx'
@@ -25,8 +27,12 @@ export function App() {
   const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>('caisse')
   const [cart, setCart] = useState(EMPTY_CART)
+  const [helping, setHelping] = useState(false)
+  const [notice, setNotice] = useState<{ text: string } | null>(null)
 
-  const refresh = useCallback(async () => {
+  /** Relit les données. `done` confirme à l'écran ce qui vient d'être enregistré. */
+  const refresh = useCallback(async (done?: string) => {
+    if (done) setNotice({ text: done })
     try {
       const next = await api<State>('GET', '/state')
       setState(next)
@@ -41,6 +47,10 @@ export function App() {
     }
   }, [])
   useEffect(() => void refresh(), [refresh])
+  useEffect(() => {
+    const timer = setTimeout(() => setNotice(null), 2500)
+    return () => clearTimeout(timer)
+  }, [notice])
 
   if (!state)
     return error ? (
@@ -48,7 +58,7 @@ export function App() {
         <p className="error" role="alert">
           {error}
         </p>
-        <button onClick={refresh}>Réessayer</button>
+        <button onClick={() => refresh()}>Réessayer</button>
       </main>
     ) : null
 
@@ -60,7 +70,14 @@ export function App() {
         <div>
           <h1>Quel commerce tenez-vous ?</h1>
           <p>La caisse s'adapte à votre réponse. Vous pourrez la changer dans les réglages.</p>
-          <SettingsForm settings={null} locked={false} onSaved={refresh} />
+          <SettingsForm
+            settings={null}
+            locked={false}
+            onSaved={async () => {
+              await refresh()
+              setHelping(true)
+            }}
+          />
         </div>
       </main>
     )
@@ -69,8 +86,8 @@ export function App() {
   return (
     <div className="app">
       <nav className="rail" aria-label="Écrans">
-        <span className="logo">
-          <ShopIcon aria-hidden />
+        <span className={settings.logo ? 'logo own' : 'logo'}>
+          {settings.logo ? <img src={imageUrl({ image: settings.logo, name: '' })} alt="" /> : <ShopIcon aria-hidden />}
         </span>
         {Object.entries(TABS).map(([key, [name, TabIcon]]) => (
           <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key as Tab)}>
@@ -78,7 +95,18 @@ export function App() {
             {name}
           </button>
         ))}
+        <button aria-haspopup="dialog" onClick={() => setHelping(true)}>
+          <QuestionIcon aria-hidden />
+          Aide
+        </button>
       </nav>
+      <div className="notice" role="status">
+        {notice && (
+          <p>
+            <CheckCircleIcon weight="fill" aria-hidden /> {notice.text}
+          </p>
+        )}
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}
@@ -91,8 +119,19 @@ export function App() {
         <main className="page narrow">
           <h1>Réglages</h1>
           <SettingsForm settings={settings} locked={items.length > 0} onSaved={refresh} />
+          <section className="backup">
+            <h2>Sauvegarde</h2>
+            <p>
+              Un seul fichier contient vos articles, vos ventes et vos réglages. Gardez-en une copie ailleurs que sur cet
+              ordinateur, en lieu sûr : il contient aussi les noms de vos clients.
+            </p>
+            <a className="button" href="/api/backup" download>
+              <DownloadSimpleIcon aria-hidden /> Télécharger une sauvegarde
+            </a>
+          </section>
         </main>
       )}
+      {helping && <Help type={settings.type} onClose={() => setHelping(false)} />}
     </div>
   )
 }

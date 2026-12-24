@@ -18,6 +18,8 @@ export type Settings = {
   address: string
   phone: string
   taxId: string
+  /** « photo-12 », ou vide. À l'envoi, un nouveau logo arrive en « data:image/jpeg ». */
+  logo: string
   currency: Currency
   defaultTax: number
   footer: string

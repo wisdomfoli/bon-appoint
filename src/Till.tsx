@@ -6,7 +6,9 @@ import { lineTotal } from '../shared/money.ts'
 import type { Item, OpenOrder, Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { EMPTY_CART, type Cart } from './App.tsx'
+import { BusyButton } from './BusyButton.tsx'
 import { available, money, parse, qty, qtyUnit, WORDS } from './format.ts'
+import { ConfirmDialog, type Question } from './Dialog.tsx'
 import { ItemDialog } from './ItemDialog.tsx'
 import { PayDialog } from './PayDialog.tsx'
 import { Thumb } from './Thumb.tsx'
@@ -17,7 +19,7 @@ type Props = {
   orders: OpenOrder[]
   cart: Cart
   setCart: (cart: Cart) => void
-  refresh: () => Promise<void>
+  refresh: (done?: string) => Promise<void>
 }
 
 export function Till({ settings, items, orders, cart, setCart, refresh }: Props) {
@@ -25,6 +27,7 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
   const [category, setCategory] = useState('')
   const [paying, setPaying] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [question, setQuestion] = useState<Question | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
@@ -78,28 +81,45 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
     run(async () => {
       await save()
       setCart(EMPTY_CART)
-      await refresh()
+      await refresh('Commande gardée.')
     })
 
   /** Passe à une autre commande sans perdre celle en cours. */
-  const switchTo = (next: Cart) =>
+  const switchTo = (next: Cart, abandon = false) =>
     run(async () => {
       if (cart.dirty && cart.lines.length) {
         if (cart.orderId) await save()
-        else if (!confirm("La commande en cours n'est pas enregistrée. L'abandonner ?")) return
+        else if (!abandon)
+          return setQuestion({
+            title: 'Abandonner la commande en cours ?',
+            text: "Elle n'est pas enregistrée : ses articles seront retirés.",
+            action: 'Abandonner',
+            onConfirm: () => void switchTo(next, true),
+          })
       }
       setCart(next)
       await refresh()
     })
 
-  const drop = () => {
-    if (!confirm(`Supprimer la commande « ${cart.label} » sans l'encaisser ?`)) return
-    void run(async () => {
-      await api('DELETE', `/orders/${cart.orderId}`)
-      setCart(EMPTY_CART)
-      await refresh()
+  const drop = () =>
+    setQuestion({
+      title: 'Supprimer cette commande ?',
+      text: `« ${cart.label} » sera supprimée sans être encaissée.`,
+      action: 'Supprimer',
+      onConfirm: () =>
+        void run(async () => {
+          await api('DELETE', `/orders/${cart.orderId}`)
+          setCart(EMPTY_CART)
+          await refresh('Commande supprimée.')
+        }),
     })
-  }
+  const empty = () =>
+    setQuestion({
+      title: 'Vider la commande ?',
+      text: 'Ses articles seront retirés.',
+      action: 'Vider',
+      onConfirm: () => setCart(EMPTY_CART),
+    })
 
   return (
     <main className="till">
@@ -200,7 +220,7 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
             </>
           ) : (
             cart.lines.length > 0 && (
-              <button className="quiet danger" onClick={() => setCart(EMPTY_CART)}>
+              <button className="quiet danger" onClick={empty}>
                 <TrashIcon aria-hidden /> Vider
               </button>
             )
@@ -265,9 +285,9 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
         <button className="primary" disabled={!cart.lines.length || busy} onClick={() => setPaying(true)}>
           Encaisser
         </button>
-        <button disabled={!cart.lines.length || !cart.label.trim() || busy} onClick={hold}>
+        <BusyButton busy={busy} disabled={!cart.lines.length || !cart.label.trim()} onClick={hold}>
           <ClockIcon aria-hidden /> {words.hold}
-        </button>
+        </BusyButton>
       </aside>
 
       {cart.lines.length > 0 && (
@@ -275,6 +295,7 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
           <BasketIcon aria-hidden /> Voir la commande <b>{fmt(total)}</b>
         </a>
       )}
+      {question && <ConfirmDialog {...question} onClose={() => setQuestion(null)} />}
       {creating && <ItemDialog {...{ settings, items, refresh }} item={null} onClose={() => setCreating(false)} />}
       {paying && (
         <PayDialog

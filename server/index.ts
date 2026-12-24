@@ -12,7 +12,7 @@ const backups = join(dir, 'sauvegardes')
 mkdirSync(backups, { recursive: true })
 const db = openDb(join(dir, 'caisse.db'))
 
-// shortcut: les copies restent sur le même disque, à dupliquer ailleurs dès que la caisse sert pour de vrai
+// shortcut: ces copies restent sur le même disque ; pour une copie ailleurs, bouton « Télécharger une sauvegarde » des Réglages
 function backupToday() {
   const file = join(backups, `caisse-${new Date().toLocaleDateString('sv')}.db`)
   if (existsSync(file)) return
