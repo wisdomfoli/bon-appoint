@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import type { Item, Settings, StockAction } from '../shared/types.ts'
+import { available, money, qtyUnit } from './format.ts'
+import { ItemDialog } from './ItemDialog.tsx'
+import { StockDialog } from './StockDialog.tsx'
+
+const isLow = (i: Item) => i.active && i.tracked && i.stock <= i.alertAt
+
+export function Stock({ settings, items, refresh }: { settings: Settings; items: Item[]; refresh: () => Promise<void> }) {
+  const [filter, setFilter] = useState<'actifs' | 'bas' | 'archives'>('actifs')
+  const [editing, setEditing] = useState<Item | 'new' | null>(null)
+  const [action, setAction] = useState<StockAction | null>(null)
+
+  const low = items.filter(isLow)
+  const archived = items.filter((i) => !i.active)
+  const shown = filter === 'bas' ? low : filter === 'archives' ? archived : items.filter((i) => i.active)
+  const filters = { actifs: 'Tous', bas: `À racheter (${low.length})`, ...(archived.length && { archives: 'Archivés' }) }
+
+  return (
+    <main className="page">
+      <div className="head">
+        <h1>Articles et stock</h1>
+        <div className="actions">
+          <button onClick={() => setAction('reception')}>Réception</button>
+          <button onClick={() => setAction('perte')}>Perte</button>
+          <button onClick={() => setAction('inventaire')}>Inventaire</button>
+          <button className="primary" onClick={() => setEditing('new')}>
+            Nouvel article
+          </button>
+        </div>
+      </div>
+      <div className="categories" role="group" aria-label="Filtrer">
+        {Object.entries(filters).map(([key, name]) => (
+          <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key as typeof filter)}>
+            {name}
+          </button>
+        ))}
+      </div>
+      {shown.length ? (
+        <div className="scroll">
+          <table className="list">
+            <thead>
+              <tr>
+                <th>Article</th>
+                <th>Catégorie</th>
+                <th className="num">Prix</th>
+                <th className="num">En stock</th>
+                <th className="num">Alerte à</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((i) => {
+                const left = available(i, items)
+                return (
+                  <tr key={i.id}>
+                    <td>
+                      <button className="link" onClick={() => setEditing(i)}>
+                        {i.name}
+                      </button>
+                    </td>
+                    <td>{i.category}</td>
+                    <td className="num">{i.sellable ? money(i.price, settings.currency) : 'Non vendu'}</td>
+                    <td className="num">
+                      {isLow(i) && <span className="low">{i.stock <= 0 ? 'Épuisé' : 'Bas'}</span>}{' '}
+                      {i.recipe.length ? `${qtyUnit(left!, 'pièce')} portions` : left === null ? 'Non suivi' : qtyUnit(left, i.unit)}
+                    </td>
+                    <td className="num">{i.tracked ? qtyUnit(i.alertAt, i.unit) : ''}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="empty">
+          {filter === 'bas' ? "Rien à racheter : tout est au-dessus du seuil d'alerte." : 'Ajoutez votre premier article.'}
+        </p>
+      )}
+      {editing && (
+        <ItemDialog {...{ settings, items, refresh }} item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
+      )}
+      {action && <StockDialog {...{ action, items, refresh }} onClose={() => setAction(null)} />}
+    </main>
+  )
+}
