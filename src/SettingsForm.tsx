@@ -1,9 +1,15 @@
 import { useState } from 'react'
-import { BUSINESS_TYPES, CURRENCIES, type Settings } from '../shared/types.ts'
+import { BUSINESS_TYPES, CURRENCIES, type BusinessType, type Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { input, parse, WORDS } from './format.ts'
 
 const currencyName = new Intl.DisplayNames('fr', { type: 'currency' })
+
+const ICONS: Record<BusinessType, string> = {
+  boutique: 'M4 12v8h16v-8M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5',
+  restaurant: 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 10h4',
+  services: 'M6 3l10.5 14.2M18 3L7.5 17.2M8.5 19a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20.5 19a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
+}
 
 type Props = { settings: Settings | null; locked: boolean; onSaved: () => Promise<void> }
 
@@ -48,6 +54,9 @@ export function SettingsForm({ settings: s, locked, onSaved }: Props) {
         {BUSINESS_TYPES.map((type) => (
           <label key={type}>
             <input type="radio" name="type" value={type} required defaultChecked={s?.type === type} />
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={ICONS[type]} />
+            </svg>
             <b>{WORDS[type].name}</b>
             <span>{WORDS[type].about}</span>
           </label>
@@ -75,24 +84,29 @@ export function SettingsForm({ settings: s, locked, onSaved }: Props) {
           <small>Les prix sont saisis taxe comprise. Mettez 0 si vous n'êtes pas assujetti.</small>
         </label>
       </div>
-      <label>
-        Adresse
-        <input name="address" maxLength={200} defaultValue={s?.address} autoComplete="street-address" />
-      </label>
-      <div className="row">
-        <label>
-          Téléphone
-          <input name="phone" type="tel" maxLength={40} defaultValue={s?.phone} autoComplete="tel" />
-        </label>
-        <label>
-          Numéro fiscal (NIF, SIRET…)
-          <input name="taxId" maxLength={60} defaultValue={s?.taxId} />
-        </label>
-      </div>
-      <label>
-        Message en bas des factures
-        <input name="footer" maxLength={300} defaultValue={s?.footer ?? 'Merci de votre visite.'} />
-      </label>
+      <details open={!!s}>
+        <summary>Ce qui s'imprime sur les factures</summary>
+        <div className="form">
+          <label>
+            Adresse
+            <input name="address" maxLength={200} defaultValue={s?.address} autoComplete="street-address" />
+          </label>
+          <div className="row">
+            <label>
+              Téléphone
+              <input name="phone" type="tel" maxLength={40} defaultValue={s?.phone} autoComplete="tel" />
+            </label>
+            <label>
+              Numéro fiscal (NIF, SIRET…)
+              <input name="taxId" maxLength={60} defaultValue={s?.taxId} />
+            </label>
+          </div>
+          <label>
+            Message en bas des factures
+            <input name="footer" maxLength={300} defaultValue={s?.footer ?? 'Merci de votre visite.'} />
+          </label>
+        </div>
+      </details>
       {!s && (
         <label className="check">
           <input type="checkbox" name="examples" defaultChecked />

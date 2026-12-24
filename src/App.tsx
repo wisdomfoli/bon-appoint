@@ -41,8 +41,11 @@ export function App() {
   const { settings, items, orders } = state
   if (!settings)
     return (
-      <main className="page setup">
-        <h1>Quel commerce tenez-vous ?</h1>
+      <main className="setup">
+        <header>
+          <h1>Quel commerce tenez-vous ?</h1>
+          <p>La caisse s'adapte à votre réponse. Vous pourrez la changer dans les réglages.</p>
+        </header>
         <SettingsForm settings={null} locked={false} onSaved={refresh} />
       </main>
     )
@@ -68,7 +71,7 @@ export function App() {
       {tab === 'stock' && <Stock {...{ settings, items, refresh }} />}
       {tab === 'ventes' && <Sales {...{ settings, refresh }} />}
       {tab === 'reglages' && (
-        <main className="page">
+        <main className="page narrow">
           <h1>Réglages</h1>
           <SettingsForm settings={settings} locked={items.length > 0} onSaved={refresh} />
         </main>

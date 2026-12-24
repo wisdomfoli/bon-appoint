@@ -132,7 +132,12 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
         )}
         <div className="categories" role="group" aria-label="Catégories">
           {['', ...categories].map((c) => (
-            <button key={c} aria-pressed={category === c} onClick={() => setCategory(c)}>
+            <button
+              key={c}
+              data-hue={c ? categories.indexOf(c) % 5 : undefined}
+              aria-pressed={category === c}
+              onClick={() => setCategory(c)}
+            >
               {c || 'Tout'}
             </button>
           ))}
@@ -205,21 +210,6 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
         ) : (
           <p className="empty">Touchez un article pour commencer la commande.</p>
         )}
-        <p className="total">
-          Total <b>{fmt(total)}</b>
-        </p>
-        <p className="error" role="alert">
-          {error}
-        </p>
-        <button className="primary" disabled={!cart.lines.length || busy} onClick={() => setPaying(true)}>
-          Encaisser
-        </button>
-        <button disabled={!cart.lines.length || !cart.label.trim() || busy} onClick={hold}>
-          {words.hold}
-        </button>
-        {!cart.label.trim() && cart.lines.length > 0 && (
-          <small>Pour encaisser plus tard, remplissez d'abord « {words.label} ».</small>
-        )}
         {cart.orderId ? (
           <div className="pair">
             <button className="quiet" disabled={busy} onClick={() => switchTo(EMPTY_CART)}>
@@ -231,11 +221,26 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
           </div>
         ) : (
           cart.lines.length > 0 && (
-            <button className="quiet" onClick={() => setCart(EMPTY_CART)}>
-              Vider le ticket
-            </button>
+            <div className="pair">
+              <small>{!cart.label.trim() && `Pour encaisser plus tard, remplissez « ${words.label} ».`}</small>
+              <button className="quiet" onClick={() => setCart(EMPTY_CART)}>
+                Vider le ticket
+              </button>
+            </div>
           )
         )}
+        <p className="error" role="alert">
+          {error}
+        </p>
+        <p className="display">
+          Total <b>{fmt(total)}</b>
+        </p>
+        <button className="primary" disabled={!cart.lines.length || busy} onClick={() => setPaying(true)}>
+          Encaisser
+        </button>
+        <button disabled={!cart.lines.length || !cart.label.trim() || busy} onClick={hold}>
+          {words.hold}
+        </button>
       </aside>
 
       {cart.lines.length > 0 && (

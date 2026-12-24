@@ -51,7 +51,7 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: () =
   return (
     <main className="page">
       <div className="head">
-        <h1>Ventes du jour</h1>
+        <h1>Ventes</h1>
         <label>
           Jour
           <input type="date" value={day} max={today()} onChange={(e) => e.target.value && setDay(e.target.value)} />
@@ -66,40 +66,40 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: () =
       {sales && sales.length > 0 && (
         <>
           <dl className="day">
+            <div>
+              <dt>Total du jour</dt>
+              <dd>{fmt(total(sales))}</dd>
+            </div>
             {PAYMENTS.map((p) => (
               <div key={p}>
                 <dt>{PAYMENT_NAMES[p]}</dt>
                 <dd>{fmt(total(sales.filter((s) => s.payment === p)))}</dd>
               </div>
             ))}
-            <div>
-              <dt>Total du jour</dt>
-              <dd>{fmt(total(sales))}</dd>
-            </div>
           </dl>
           <div className="scroll">
             <table className="list">
               <thead>
                 <tr>
                   <th>Numéro</th>
-                  <th>Heure</th>
+                  <th className="extra">Heure</th>
                   <th>Client ou commande</th>
-                  <th>Paiement</th>
+                  <th className="extra">Paiement</th>
                   <th className="num">Total</th>
                 </tr>
               </thead>
               <tbody>
                 {sales.map((s) => (
-                  <tr key={s.id}>
-                    <td>
+                  <tr key={s.id} className={s.refundedBy ? 'cancelled' : undefined}>
+                    <td className="number">
                       <button className="link" onClick={() => setSelected(s)}>
                         {s.number}
                       </button>
                       {s.refundedBy && <small> annulée</small>}
                     </td>
-                    <td>{time(s.paidAt)}</td>
+                    <td className="extra">{time(s.paidAt)}</td>
                     <td>{s.customer || s.label}</td>
-                    <td>{PAYMENT_NAMES[s.payment]}</td>
+                    <td className="extra">{PAYMENT_NAMES[s.payment]}</td>
                     <td className="num">{fmt(s.total)}</td>
                   </tr>
                 ))}

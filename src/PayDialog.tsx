@@ -24,7 +24,7 @@ export function PayDialog({ settings, cart, total, onPaid, onClose }: Props) {
     return (
       <Dialog title={`Facture ${sale.number}`} onClose={onClose}>
         {sale.payment === 'especes' && sale.received > sale.total && (
-          <p className="change">
+          <p className="display">
             À rendre <b>{money(sale.received - sale.total, settings.currency)}</b>
           </p>
         )}
@@ -98,7 +98,7 @@ export function PayDialog({ settings, cart, total, onPaid, onClose }: Props) {
                 </button>
               ))}
             </div>
-            <p className="change">
+            <p className="display">
               {missing ? 'Il manque' : 'À rendre'} <b>{money(Math.abs((received ?? 0) - total), settings.currency)}</b>
             </p>
           </>
