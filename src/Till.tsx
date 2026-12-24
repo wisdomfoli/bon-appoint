@@ -1,12 +1,11 @@
 import {
-  BasketIcon, ClockIcon, MagnifyingGlassIcon, MinusIcon, PlusIcon, ReceiptIcon, SquaresFourIcon, TrashIcon, WalletIcon,
+  BasketIcon, ClockIcon, MagnifyingGlassIcon, MinusIcon, PlusIcon, TrashIcon,
 } from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
 import { lineTotal } from '../shared/money.ts'
 import type { Item, OpenOrder, Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { EMPTY_CART, type Cart } from './App.tsx'
-import shelf from './images/carton.webp'
 import { available, money, parse, qty, qtyUnit, WORDS } from './format.ts'
 import { ItemDialog } from './ItemDialog.tsx'
 import { PayDialog } from './PayDialog.tsx'
@@ -139,7 +138,6 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
                 disabled={busy}
                 onClick={() => cart.orderId !== o.id && switchTo({ orderId: o.id, label: o.label, lines: o.lines, dirty: false })}
               >
-                <ReceiptIcon weight="duotone" aria-hidden />
                 <span>
                   {o.label} <b>{fmt(sum(o.lines))}</b>
                 </span>
@@ -151,7 +149,6 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
           <div className="categories" role="group" aria-label="Catégories">
             {['', ...categories].map((c) => (
               <button key={c} aria-pressed={category === c} onClick={() => setCategory(c)}>
-                {c ? <Thumb item={sellable.find((i) => i.category === c)!} /> : <SquaresFourIcon weight="fill" aria-hidden />}
                 {c || 'Tout'}
               </button>
             ))}
@@ -180,7 +177,6 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
         {sellable.length > 0 && !shown.length && <p className="empty">Aucun article ne correspond à cette recherche.</p>}
         {!sellable.length && (
           <div className="first">
-            <img src={shelf} alt="" />
             <h2>Rien à vendre pour l'instant</h2>
             <p>Ajoutez un premier article avec son nom, son prix et une photo si vous en avez une.</p>
             <button className="primary" onClick={() => setCreating(true)}>
@@ -226,7 +222,7 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
               const name = item?.name ?? 'Article supprimé'
               return (
                 <li key={l.itemId}>
-                  <Thumb item={item ?? { image: '', name, category: '' }} />
+                  <Thumb item={item ?? { image: '', name }} />
                   <span>{name}</span>
                   <div>
                     <button aria-label={`Enlever un ${name}`} onClick={() => setQty(l.itemId, l.qty - 1000)}>
@@ -256,7 +252,7 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
           </ul>
         ) : (
           <p className="empty">
-            <BasketIcon weight="duotone" aria-hidden />
+            <BasketIcon weight="light" aria-hidden />
             Touchez un article pour commencer la commande.
           </p>
         )}
@@ -267,7 +263,7 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
           Total <b>{fmt(total)}</b>
         </p>
         <button className="primary" disabled={!cart.lines.length || busy} onClick={() => setPaying(true)}>
-          <WalletIcon weight="fill" aria-hidden /> Encaisser
+          Encaisser
         </button>
         <button disabled={!cart.lines.length || !cart.label.trim() || busy} onClick={hold}>
           <ClockIcon aria-hidden /> {words.hold}
@@ -276,7 +272,7 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
 
       {cart.lines.length > 0 && (
         <a className="to-ticket" href="#ticket">
-          <BasketIcon weight="fill" aria-hidden /> Voir la commande <b>{fmt(total)}</b>
+          <BasketIcon aria-hidden /> Voir la commande <b>{fmt(total)}</b>
         </a>
       )}
       {creating && <ItemDialog {...{ settings, items, refresh }} item={null} onClose={() => setCreating(false)} />}

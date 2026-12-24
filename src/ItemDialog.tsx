@@ -123,7 +123,7 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
         <fieldset>
           <legend>Image</legend>
           <div className="picture">
-            <Thumb item={{ image, name, category }} />
+            <Thumb item={{ image, name }} />
             <label className="file">
               <CameraIcon aria-hidden /> {/^(photo-|data:)/.test(image) ? 'Changer la photo' : 'Ajouter une photo'}
               <input
@@ -135,12 +135,12 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
                 }}
               />
             </label>
-            <small>Ou prenez un dessin ci-dessous. La baguette suit le nom de l'article.</small>
+            <small>Ou prenez une image ci-dessous. La baguette suit le nom de l'article.</small>
           </div>
           <div className="images">
             <label title="Selon le nom">
               <input type="radio" name="image" checked={!image} onChange={() => setImage('')} aria-label="Automatique, selon le nom" />
-              <MagicWandIcon weight="duotone" aria-hidden />
+              <MagicWandIcon aria-hidden />
             </label>
             {IMAGES.map((i) => (
               <label key={i.key} title={i.label}>

@@ -29,8 +29,8 @@ export type ItemInput = {
   name: string
   category: string
   /**
-   * Clé d'un dessin livré avec la caisse, ou « photo-12 » pour une photo de l'utilisateur.
-   * Vide : dessin choisi d'après le nom. À l'envoi, une nouvelle photo arrive en « data:image/jpeg ».
+   * Clé d'une image livrée avec la caisse, ou « photo-12 » pour une photo de l'utilisateur.
+   * Vide : image choisie d'après le nom. À l'envoi, une nouvelle photo arrive en « data:image/jpeg ».
    */
   image: string
   barcode: string

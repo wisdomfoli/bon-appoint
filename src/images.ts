@@ -57,7 +57,7 @@ export function guessImage(name: string): string | undefined {
   return RULES.find(([, , words]) => words.test(plain))?.[0]
 }
 
-/** La photo ou le dessin choisi pour l'article, sinon le dessin que son nom évoque. */
+/** La photo de l'utilisateur ou l'image choisie, sinon celle que le nom évoque. */
 export function imageUrl({ image, name }: { image: string; name: string }): string | undefined {
   if (image.startsWith('data:')) return image
   if (image.startsWith('photo-')) return `/api/photos/${image.slice(6)}`

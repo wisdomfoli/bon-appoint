@@ -85,7 +85,7 @@ export function PayDialog({ settings, cart, total, onPaid, onClose }: Props) {
             return (
               <label key={p}>
                 <input type="radio" name="payment" checked={payment === p} onChange={() => setPayment(p)} />
-                <PaymentIcon weight="duotone" aria-hidden />
+                <PaymentIcon aria-hidden />
                 {PAYMENT_NAMES[p]}
               </label>
             )

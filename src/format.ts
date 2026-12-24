@@ -56,7 +56,7 @@ export const WORDS: Record<BusinessType, { name: string; about: string; label: s
   },
   services: {
     name: 'Services',
-    about: 'Salon, atelier, réparation : prestations sans stock et produits en stock.',
+    about: 'Salon, atelier, réparation : prestations sans stock et produits en stock.',
     label: 'Client ou dossier',
     hold: 'Garder le dossier ouvert',
     open: 'Dossiers en cours',

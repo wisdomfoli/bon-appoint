@@ -69,7 +69,7 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: () =
         <>
           <dl className="day">
             <div>
-              <WalletIcon weight="duotone" aria-hidden />
+              <WalletIcon aria-hidden />
               <dt>Total du jour</dt>
               <dd>{fmt(total(sales))}</dd>
             </div>
@@ -77,7 +77,7 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: () =
               const PaymentIcon = PAYMENT_ICONS[p]
               return (
                 <div key={p}>
-                  <PaymentIcon weight="duotone" aria-hidden />
+                  <PaymentIcon aria-hidden />
                   <dt>{PAYMENT_NAMES[p]}</dt>
                   <dd>{fmt(total(sales.filter((s) => s.payment === p)))}</dd>
                 </div>

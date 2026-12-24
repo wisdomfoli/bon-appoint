@@ -51,7 +51,7 @@ export function SettingsForm({ settings: s, locked, onSaved }: Props) {
           return (
             <label key={type}>
               <input type="radio" name="type" value={type} required defaultChecked={s?.type === type} />
-              <TypeIcon weight="duotone" aria-hidden />
+              <TypeIcon weight="light" aria-hidden />
               <b>{WORDS[type].name}</b>
               <span>{WORDS[type].about}</span>
             </label>

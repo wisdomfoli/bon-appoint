@@ -56,12 +56,12 @@ export function App() {
   if (!settings)
     return (
       <main className="setup">
-        <header>
-          <img src={welcome} alt="" />
-          <h1>Bienvenue ! Quel commerce tenez-vous ?</h1>
+        <img src={welcome} alt="" />
+        <div>
+          <h1>Quel commerce tenez-vous ?</h1>
           <p>La caisse s'adapte à votre réponse. Vous pourrez la changer dans les réglages.</p>
-        </header>
-        <SettingsForm settings={null} locked={false} onSaved={refresh} />
+          <SettingsForm settings={null} locked={false} onSaved={refresh} />
+        </div>
       </main>
     )
 
@@ -70,7 +70,7 @@ export function App() {
     <div className="app">
       <nav className="rail" aria-label="Écrans">
         <span className="logo">
-          <ShopIcon weight="fill" aria-hidden />
+          <ShopIcon aria-hidden />
         </span>
         {Object.entries(TABS).map(([key, [name, TabIcon]]) => (
           <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key as Tab)}>
