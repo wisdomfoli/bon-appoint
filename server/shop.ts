@@ -42,12 +42,14 @@ export function getSettings(db: Db): Settings | null {
 
 export function getItems(db: Db): Item[] {
   const recipes = all<{ itemId: number; ingredientId: number; qty: number }>(db, 'SELECT * FROM recipes')
-  type Row = Omit<Item, 'sellable' | 'tracked' | 'active' | 'recipe'> & Record<'sellable' | 'tracked' | 'active', number>
+  type Flag = 'sellable' | 'tracked' | 'active' | 'sold'
+  type Row = Omit<Item, Flag | 'recipe'> & Record<Flag, number>
   return all<Row>(db, 'SELECT * FROM items ORDER BY category, name').map((r) => ({
     ...r,
     sellable: !!r.sellable,
     tracked: !!r.tracked,
     active: !!r.active,
+    sold: !!r.sold,
     recipe: recipes.filter((x) => x.itemId === r.id).map(({ ingredientId, qty }) => ({ ingredientId, qty })),
   }))
 }
@@ -136,7 +138,7 @@ function checkItem(db: Db, id: number | null, input: ItemInput) {
   }
 }
 
-const COLUMNS = ['name', 'category', 'barcode', 'price', 'tax', 'unit', 'sellable', 'tracked', 'alertAt', 'active'] as const
+const COLUMNS = ['name', 'category', 'image', 'barcode', 'price', 'tax', 'unit', 'sellable', 'tracked', 'alertAt', 'active'] as const
 const columnValues = (i: ItemInput) => COLUMNS.map((c) => (typeof i[c] === 'boolean' ? Number(i[c]) : i[c]))
 
 function writeRecipe(db: Db, id: number, input: ItemInput) {
@@ -144,12 +146,29 @@ function writeRecipe(db: Db, id: number, input: ItemInput) {
   for (const r of input.recipe) db.prepare('INSERT INTO recipes VALUES (?, ?, ?)').run(id, r.ingredientId, r.qty)
 }
 
+export function getPhoto(db: Db, id: number): Buffer {
+  const row = one<{ data: Uint8Array }>(db, 'SELECT data FROM photos WHERE id = ?', id)
+  if (!row) throw new ShopError(404, 'Photo introuvable.')
+  return Buffer.from(row.data)
+}
+
+/** Range une nouvelle photo et la remplace par sa clé. */
+function storePhoto(db: Db, input: ItemInput): ItemInput {
+  if (!input.image.startsWith('data:')) return input
+  const data = Buffer.from(input.image.slice(input.image.indexOf(',') + 1), 'base64')
+  const { lastInsertRowid } = db.prepare('INSERT INTO photos (data) VALUES (?)').run(data)
+  return { ...input, image: `photo-${lastInsertRowid}` }
+}
+
+const dropUnusedPhotos = (db: Db) =>
+  db.exec("DELETE FROM photos WHERE 'photo-' || id NOT IN (SELECT image FROM items)")
+
 function insertItem(db: Db, input: ItemInput, stock: number): number {
   checkItem(db, null, input)
   const id = Number(
     db
       .prepare(`INSERT INTO items (${COLUMNS.join()}) VALUES (${COLUMNS.map(() => '?').join()})`)
-      .run(...columnValues(input)).lastInsertRowid,
+      .run(...columnValues(storePhoto(db, input))).lastInsertRowid,
   )
   writeRecipe(db, id, input)
   if (input.tracked && stock) move(db, id, stock, 'inventaire', 'Stock de départ')
@@ -163,8 +182,27 @@ export function updateItem(db: Db, id: number, input: ItemInput) {
   transaction(db, () => {
     if (!one(db, 'SELECT 1 FROM items WHERE id = ?', id)) throw new ShopError(404, 'Article introuvable.')
     checkItem(db, id, input)
-    db.prepare(`UPDATE items SET ${COLUMNS.map((c) => `${c} = ?`).join()} WHERE id = ?`).run(...columnValues(input), id)
+    db.prepare(`UPDATE items SET ${COLUMNS.map((c) => `${c} = ?`).join()} WHERE id = ?`).run(
+      ...columnValues(storePhoto(db, input)), id,
+    )
     writeRecipe(db, id, input)
+    dropUnusedPhotos(db)
+  })
+}
+
+export function deleteItem(db: Db, id: number) {
+  transaction(db, () => {
+    const items = getItems(db)
+    const item = items.find((i) => i.id === id)
+    if (!item) throw new ShopError(404, 'Article introuvable.')
+    if (item.sold) throw new ShopError(409, `« ${item.name} » a déjà été vendu. Archivez-le pour garder l'historique.`)
+    const user = items.find((i) => i.recipe.some((r) => r.ingredientId === id))
+    if (user) throw new ShopError(409, `« ${item.name} » sert à préparer « ${user.name} ». Retirez-le d'abord de cette recette.`)
+    if (one(db, 'SELECT 1 FROM order_lines WHERE itemId = ?', id))
+      throw new ShopError(409, `« ${item.name} » est dans une commande ouverte. Retirez-le d'abord de cette commande.`)
+    for (const sql of ['DELETE FROM recipes WHERE itemId = ?', 'DELETE FROM stock_moves WHERE itemId = ?', 'DELETE FROM items WHERE id = ?'])
+      db.prepare(sql).run(id)
+    dropUnusedPhotos(db)
   })
 }
 
@@ -306,6 +344,8 @@ export function pay(db: Db, input: PayInput): Sale {
       },
       null,
     )
+    for (const itemId of new Set([...input.lines.map((l) => l.itemId), ...needed.keys()]))
+      db.prepare('UPDATE items SET sold = 1 WHERE id = ?').run(itemId)
     for (const [itemId, qty] of needed) if (qty) move(db, itemId, -qty, 'vente', '', saleId)
     return saleId
   })

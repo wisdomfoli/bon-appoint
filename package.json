@@ -15,7 +15,8 @@
     "lint": "oxlint"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource/lato": "^5.3.1",
+    "@phosphor-icons/react": "^2.1.10",
     "@vitejs/plugin-react": "^6.4.0",
     "express": "^5.3.0",
     "helmet": "^9.0.0",

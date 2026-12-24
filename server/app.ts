@@ -23,9 +23,12 @@ const settingsBody = z.object({
   defaultTax: tax,
   footer: text(300),
 })
+// Le navigateur réduit la photo et l'envoie en JPEG : « /9j/ » est le début de tout fichier JPEG.
+const PHOTO = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/
 const itemBody = z.object({
   name: required(80, "Donnez un nom à l'article."),
   category: required(40, 'Donnez une catégorie.'),
+  image: text(400_000).refine((v) => v.length <= 30 || PHOTO.test(v), 'Cette photo est illisible.'),
   barcode: text(60),
   price,
   tax,
@@ -84,7 +87,7 @@ const onError: ErrorRequestHandler = (err, _req, res, _next) => {
 
 export function createApi(db: Db) {
   const api = express.Router()
-  api.use(localOnly, express.json())
+  api.use(localOnly, express.json({ limit: '500kb' }))
 
   api.get('/state', (_req, res) => void res.json(shop.getState(db)))
   api.put('/settings', (req, res) => {
@@ -101,6 +104,17 @@ export function createApi(db: Db) {
     shop.updateItem(db, id.parse(req.params.id), itemBody.parse(req.body))
     res.json({})
   })
+  api.delete('/items/:id', (req, res) => {
+    shop.deleteItem(db, id.parse(req.params.id))
+    res.json({})
+  })
+  // Une photo remplacée change de numéro : le navigateur peut garder l'ancienne sans risque.
+  api.get('/photos/:id', (req, res) =>
+    void res
+      .type('jpeg')
+      .set('Cache-Control', 'private, max-age=31536000, immutable')
+      .send(shop.getPhoto(db, id.parse(req.params.id))),
+  )
   api.get('/items/:id/moves', (req, res) => void res.json(shop.getMoves(db, id.parse(req.params.id))))
   api.post('/stock', (req, res) => {
     const body = stockBody.parse(req.body)

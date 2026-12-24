@@ -1,15 +1,10 @@
 import { useState } from 'react'
-import { BUSINESS_TYPES, CURRENCIES, type BusinessType, type Settings } from '../shared/types.ts'
+import { BUSINESS_TYPES, CURRENCIES, type Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { input, parse, WORDS } from './format.ts'
+import { TYPE_ICONS } from './icons.ts'
 
 const currencyName = new Intl.DisplayNames('fr', { type: 'currency' })
-
-const ICONS: Record<BusinessType, string> = {
-  boutique: 'M4 12v8h16v-8M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM10 20v-5h4v5',
-  restaurant: 'M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 10h4',
-  services: 'M6 3l10.5 14.2M18 3L7.5 17.2M8.5 19a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM20.5 19a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
-}
 
 type Props = { settings: Settings | null; locked: boolean; onSaved: () => Promise<void> }
 
@@ -51,16 +46,17 @@ export function SettingsForm({ settings: s, locked, onSaved }: Props) {
     >
       <fieldset className="types">
         <legend>Type de commerce</legend>
-        {BUSINESS_TYPES.map((type) => (
-          <label key={type}>
-            <input type="radio" name="type" value={type} required defaultChecked={s?.type === type} />
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d={ICONS[type]} />
-            </svg>
-            <b>{WORDS[type].name}</b>
-            <span>{WORDS[type].about}</span>
-          </label>
-        ))}
+        {BUSINESS_TYPES.map((type) => {
+          const TypeIcon = TYPE_ICONS[type]
+          return (
+            <label key={type}>
+              <input type="radio" name="type" value={type} required defaultChecked={s?.type === type} />
+              <TypeIcon weight="duotone" aria-hidden />
+              <b>{WORDS[type].name}</b>
+              <span>{WORDS[type].about}</span>
+            </label>
+          )
+        })}
       </fieldset>
       <label>
         Nom du commerce
@@ -109,8 +105,8 @@ export function SettingsForm({ settings: s, locked, onSaved }: Props) {
       </details>
       {!s && (
         <label className="check">
-          <input type="checkbox" name="examples" defaultChecked />
-          Ajouter quelques articles d'exemple pour essayer
+          <input type="checkbox" name="examples" />
+          Ajouter des articles d'exemple, pour essayer
         </label>
       )}
       <p className={status.error ? 'error' : 'done'} role="status">

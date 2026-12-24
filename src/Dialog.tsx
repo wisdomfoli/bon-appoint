@@ -1,3 +1,4 @@
+import { XIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, type ReactNode } from 'react'
 
 export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -5,12 +6,14 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   useEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
-    dialog.querySelector<HTMLElement>('[data-focus]')?.focus()
+    // Sans champ désigné, le navigateur entourerait la croix de fermeture.
+    ;(dialog.querySelector<HTMLElement>('[data-focus]') ?? dialog).focus()
     return () => dialog.close()
   }, [])
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
@@ -19,8 +22,8 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     >
       <header>
         <h2>{title}</h2>
-        <button type="button" className="quiet" onClick={onClose}>
-          Fermer
+        <button type="button" className="round" aria-label="Fermer" onClick={onClose}>
+          <XIcon weight="bold" aria-hidden />
         </button>
       </header>
       {children}

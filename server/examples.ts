@@ -15,6 +15,7 @@ export function examples({ type, currency, defaultTax }: Settings): Example[] {
     uses: Example['uses'] = [],
   ): Example => ({
     name, category, unit, alertAt, uses,
+    image: '',
     barcode: '',
     price: price[cfa ? 0 : 1],
     tax: defaultTax,

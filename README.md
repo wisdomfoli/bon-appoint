@@ -30,7 +30,7 @@ Variables facultatives : `PORT` (4300 par défaut) et `CAISSE_DATA` (dossier des
 
 ## Données et sauvegardes
 
-Tout est dans `data/caisse.db`. Une copie datée est créée chaque jour dans `data/sauvegardes`. Ces copies sont sur le même disque : recopiez-les régulièrement sur une clé ou dans le cloud.
+Tout est dans `data/caisse.db`, photos des articles comprises. Une copie datée est créée chaque jour dans `data/sauvegardes`. Ces copies sont sur le même disque : recopiez-les régulièrement sur une clé ou dans le cloud.
 
 Pour restaurer : arrêter la caisse, supprimer `caisse.db-wal` et `caisse.db-shm`, remplacer `caisse.db` par la copie choisie, relancer.
 
@@ -39,6 +39,7 @@ Pour restaurer : arrêter la caisse, supprimer `caisse.db-wal` et `caisse.db-shm
 - Les prix sont saisis taxe comprise. La TVA est extraite par taux sur le total.
 - Les montants sont des entiers (centimes ou francs), les quantités des millièmes d'unité.
 - Une facture ne s'efface pas. L'annuler crée un avoir.
+- Un article jamais vendu peut être supprimé. Un article déjà vendu s'archive.
 - Le stock d'une table ouverte sort à l'encaissement, pas à la prise de commande.
 
 ## Limites

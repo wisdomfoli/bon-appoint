@@ -1,8 +1,10 @@
+import { WalletIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import { PAYMENTS, type Sale, type Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { Dialog } from './Dialog.tsx'
 import { money, PAYMENT_NAMES, time } from './format.ts'
+import { PAYMENT_ICONS } from './icons.ts'
 import { Invoice } from './Invoice.tsx'
 
 const today = () => new Date().toLocaleDateString('sv')
@@ -67,15 +69,20 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: () =
         <>
           <dl className="day">
             <div>
+              <WalletIcon weight="duotone" aria-hidden />
               <dt>Total du jour</dt>
               <dd>{fmt(total(sales))}</dd>
             </div>
-            {PAYMENTS.map((p) => (
-              <div key={p}>
-                <dt>{PAYMENT_NAMES[p]}</dt>
-                <dd>{fmt(total(sales.filter((s) => s.payment === p)))}</dd>
-              </div>
-            ))}
+            {PAYMENTS.map((p) => {
+              const PaymentIcon = PAYMENT_ICONS[p]
+              return (
+                <div key={p}>
+                  <PaymentIcon weight="duotone" aria-hidden />
+                  <dt>{PAYMENT_NAMES[p]}</dt>
+                  <dd>{fmt(total(sales.filter((s) => s.payment === p)))}</dd>
+                </div>
+              )
+            })}
           </dl>
           <div className="scroll">
             <table className="list">

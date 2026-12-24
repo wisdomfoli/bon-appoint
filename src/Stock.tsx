@@ -1,18 +1,21 @@
+import { ClipboardTextIcon, PlusIcon, TrashIcon, TruckIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { Item, Settings, StockAction } from '../shared/types.ts'
 import { available, money, qtyUnit } from './format.ts'
 import { ItemDialog } from './ItemDialog.tsx'
 import { StockDialog } from './StockDialog.tsx'
+import { Thumb } from './Thumb.tsx'
 
 const isLow = (i: Item) => i.active && i.tracked && i.stock <= i.alertAt
 
 export function Stock({ settings, items, refresh }: { settings: Settings; items: Item[]; refresh: () => Promise<void> }) {
-  const [filter, setFilter] = useState<'actifs' | 'bas' | 'archives'>('actifs')
+  const [chosen, setFilter] = useState<'actifs' | 'bas' | 'archives'>('actifs')
   const [editing, setEditing] = useState<Item | 'new' | null>(null)
   const [action, setAction] = useState<StockAction | null>(null)
 
   const low = items.filter(isLow)
   const archived = items.filter((i) => !i.active)
+  const filter = chosen === 'archives' && !archived.length ? 'actifs' : chosen
   const shown = filter === 'bas' ? low : filter === 'archives' ? archived : items.filter((i) => i.active)
   const filters = { actifs: 'Tous', bas: `À racheter (${low.length})`, ...(archived.length && { archives: 'Archivés' }) }
 
@@ -21,11 +24,17 @@ export function Stock({ settings, items, refresh }: { settings: Settings; items:
       <div className="head">
         <h1>Articles et stock</h1>
         <div className="actions">
-          <button onClick={() => setAction('reception')}>Réception</button>
-          <button onClick={() => setAction('perte')}>Perte</button>
-          <button onClick={() => setAction('inventaire')}>Inventaire</button>
+          <button onClick={() => setAction('reception')}>
+            <TruckIcon aria-hidden /> Réception
+          </button>
+          <button onClick={() => setAction('perte')}>
+            <TrashIcon aria-hidden /> Perte
+          </button>
+          <button onClick={() => setAction('inventaire')}>
+            <ClipboardTextIcon aria-hidden /> Inventaire
+          </button>
           <button className="primary" onClick={() => setEditing('new')}>
-            Nouvel article
+            <PlusIcon weight="bold" aria-hidden /> Nouvel article
           </button>
         </div>
       </div>
@@ -55,6 +64,7 @@ export function Stock({ settings, items, refresh }: { settings: Settings; items:
                   <tr key={i.id}>
                     <td>
                       <button className="link" onClick={() => setEditing(i)}>
+                        <Thumb item={i} />
                         {i.name}
                       </button>
                     </td>

@@ -1,10 +1,16 @@
+import {
+  BasketIcon, ClockIcon, MagnifyingGlassIcon, MinusIcon, PlusIcon, ReceiptIcon, SquaresFourIcon, TrashIcon, WalletIcon,
+} from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
 import { lineTotal } from '../shared/money.ts'
 import type { Item, OpenOrder, Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { EMPTY_CART, type Cart } from './App.tsx'
+import shelf from './images/carton.webp'
 import { available, money, parse, qty, qtyUnit, WORDS } from './format.ts'
+import { ItemDialog } from './ItemDialog.tsx'
 import { PayDialog } from './PayDialog.tsx'
+import { Thumb } from './Thumb.tsx'
 
 type Props = {
   settings: Settings
@@ -19,6 +25,7 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const [paying, setPaying] = useState(false)
+  const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
@@ -98,23 +105,30 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
   return (
     <main className="till">
       <section aria-label="Articles">
-        <form
-          className="search"
-          onSubmit={(e) => {
-            e.preventDefault()
-            scan()
-          }}
-        >
-          <input
-            ref={searchRef}
-            type="search"
-            autoFocus
-            aria-label="Chercher un article ou scanner un code-barres"
-            placeholder={settings.type === 'restaurant' ? 'Chercher un plat' : 'Chercher ou scanner un article'}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </form>
+        <header className="top">
+          <div>
+            <h1>{settings.name}</h1>
+            <p>{new Date().toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          </div>
+          <form
+            className="search"
+            onSubmit={(e) => {
+              e.preventDefault()
+              scan()
+            }}
+          >
+            <MagnifyingGlassIcon aria-hidden />
+            <input
+              ref={searchRef}
+              type="search"
+              autoFocus
+              aria-label="Chercher un article ou scanner un code-barres"
+              placeholder={settings.type === 'restaurant' ? 'Chercher un plat' : 'Chercher ou scanner un article'}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </form>
+        </header>
         {orders.length > 0 && (
           <div className="orders">
             <h2>{words.open}</h2>
@@ -125,53 +139,85 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
                 disabled={busy}
                 onClick={() => cart.orderId !== o.id && switchTo({ orderId: o.id, label: o.label, lines: o.lines, dirty: false })}
               >
-                {o.label} <b>{fmt(sum(o.lines))}</b>
+                <ReceiptIcon weight="duotone" aria-hidden />
+                <span>
+                  {o.label} <b>{fmt(sum(o.lines))}</b>
+                </span>
               </button>
             ))}
           </div>
         )}
-        <div className="categories" role="group" aria-label="Catégories">
-          {['', ...categories].map((c) => (
-            <button
-              key={c}
-              data-hue={c ? categories.indexOf(c) % 5 : undefined}
-              aria-pressed={category === c}
-              onClick={() => setCategory(c)}
-            >
-              {c || 'Tout'}
-            </button>
-          ))}
-        </div>
-        <div className="keys">
+        {sellable.length > 0 && (
+          <div className="categories" role="group" aria-label="Catégories">
+            {['', ...categories].map((c) => (
+              <button key={c} aria-pressed={category === c} onClick={() => setCategory(c)}>
+                {c ? <Thumb item={sellable.find((i) => i.category === c)!} /> : <SquaresFourIcon weight="fill" aria-hidden />}
+                {c || 'Tout'}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="keys" key={category}>
           {shown.map((item) => {
             const left = available(item, items)
+            const inCart = cart.lines.find((l) => l.itemId === item.id)?.qty
             return (
-              <button key={item.id} data-hue={categories.indexOf(item.category) % 5} onClick={() => add(item)}>
+              <button key={item.id} className={inCart ? 'chosen' : undefined} onClick={() => add(item)}>
+                <Thumb item={item} />
                 <span>{item.name}</span>
                 <b>
                   {fmt(item.price)}
-                  {item.unit !== 'pièce' && ` / ${item.unit}`}
+                  {item.unit !== 'pièce' && <small> / {item.unit}</small>}
                 </b>
                 {left !== null && (
                   <small className={left <= 0 ? 'out' : ''}>{left <= 0 ? 'Épuisé' : `Reste ${qtyUnit(left, item.unit)}`}</small>
                 )}
+                {inCart && <i key={inCart} aria-label={`${qty(inCart)} dans la commande`}>{qty(inCart)}</i>}
               </button>
             )
           })}
         </div>
-        {!shown.length && (
-          <p className="empty">
-            {sellable.length
-              ? 'Aucun article ne correspond à cette recherche.'
-              : 'Aucun article en vente. Ajoutez le premier dans « Articles et stock ».'}
-          </p>
+        {sellable.length > 0 && !shown.length && <p className="empty">Aucun article ne correspond à cette recherche.</p>}
+        {!sellable.length && (
+          <div className="first">
+            <img src={shelf} alt="" />
+            <h2>Rien à vendre pour l'instant</h2>
+            <p>Ajoutez un premier article avec son nom, son prix et une photo si vous en avez une.</p>
+            <button className="primary" onClick={() => setCreating(true)}>
+              <PlusIcon weight="bold" aria-hidden /> Créer un article
+            </button>
+          </div>
         )}
       </section>
 
       <aside className="ticket" id="ticket" aria-label="Commande en cours">
+        <header>
+          <h2>Commande</h2>
+          {cart.orderId ? (
+            <>
+              <button className="quiet" disabled={busy} onClick={() => switchTo(EMPTY_CART)}>
+                <PlusIcon weight="bold" aria-hidden /> Nouvelle
+              </button>
+              <button className="quiet danger" disabled={busy} onClick={drop}>
+                <TrashIcon aria-hidden /> Supprimer
+              </button>
+            </>
+          ) : (
+            cart.lines.length > 0 && (
+              <button className="quiet danger" onClick={() => setCart(EMPTY_CART)}>
+                <TrashIcon aria-hidden /> Vider
+              </button>
+            )
+          )}
+        </header>
         <label>
           {words.label}
-          <input value={cart.label} maxLength={60} onChange={(e) => setCart({ ...cart, label: e.target.value, dirty: true })} />
+          <input
+            value={cart.label}
+            maxLength={60}
+            placeholder="À remplir pour encaisser plus tard"
+            onChange={(e) => setCart({ ...cart, label: e.target.value, dirty: true })}
+          />
         </label>
         {cart.lines.length ? (
           <ul>
@@ -180,11 +226,11 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
               const name = item?.name ?? 'Article supprimé'
               return (
                 <li key={l.itemId}>
+                  <Thumb item={item ?? { image: '', name, category: '' }} />
                   <span>{name}</span>
-                  <b>{fmt(lineTotal(item?.price ?? 0, l.qty))}</b>
                   <div>
                     <button aria-label={`Enlever un ${name}`} onClick={() => setQty(l.itemId, l.qty - 1000)}>
-                      −
+                      <MinusIcon weight="bold" aria-hidden />
                     </button>
                     <input
                       key={l.qty}
@@ -199,55 +245,41 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
                       }}
                     />
                     <button aria-label={`Ajouter un ${name}`} onClick={() => setQty(l.itemId, l.qty + 1000)}>
-                      +
+                      <PlusIcon weight="bold" aria-hidden />
                     </button>
                     {item && item.unit !== 'pièce' && <small>{item.unit}</small>}
                   </div>
+                  <b>{fmt(lineTotal(item?.price ?? 0, l.qty))}</b>
                 </li>
               )
             })}
           </ul>
         ) : (
-          <p className="empty">Touchez un article pour commencer la commande.</p>
-        )}
-        {cart.orderId ? (
-          <div className="pair">
-            <button className="quiet" disabled={busy} onClick={() => switchTo(EMPTY_CART)}>
-              Nouvelle commande
-            </button>
-            <button className="quiet danger" disabled={busy} onClick={drop}>
-              Supprimer
-            </button>
-          </div>
-        ) : (
-          cart.lines.length > 0 && (
-            <div className="pair">
-              <small>{!cart.label.trim() && `Pour encaisser plus tard, remplissez « ${words.label} ».`}</small>
-              <button className="quiet" onClick={() => setCart(EMPTY_CART)}>
-                Vider le ticket
-              </button>
-            </div>
-          )
+          <p className="empty">
+            <BasketIcon weight="duotone" aria-hidden />
+            Touchez un article pour commencer la commande.
+          </p>
         )}
         <p className="error" role="alert">
           {error}
         </p>
-        <p className="display">
+        <p className="total">
           Total <b>{fmt(total)}</b>
         </p>
         <button className="primary" disabled={!cart.lines.length || busy} onClick={() => setPaying(true)}>
-          Encaisser
+          <WalletIcon weight="fill" aria-hidden /> Encaisser
         </button>
         <button disabled={!cart.lines.length || !cart.label.trim() || busy} onClick={hold}>
-          {words.hold}
+          <ClockIcon aria-hidden /> {words.hold}
         </button>
       </aside>
 
       {cart.lines.length > 0 && (
         <a className="to-ticket" href="#ticket">
-          Voir le ticket <b>{fmt(total)}</b>
+          <BasketIcon weight="fill" aria-hidden /> Voir la commande <b>{fmt(total)}</b>
         </a>
       )}
+      {creating && <ItemDialog {...{ settings, items, refresh }} item={null} onClose={() => setCreating(false)} />}
       {paying && (
         <PayDialog
           {...{ settings, cart, total }}

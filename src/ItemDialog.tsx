@@ -1,8 +1,11 @@
+import { CameraIcon, MagicWandIcon, TrashIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import type { Item, ItemInput, Settings, StockMove } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { Dialog } from './Dialog.tsx'
 import { dateTime, input, moneyFactor, parse, qtyUnit } from './format.ts'
+import { IMAGES, shrinkPhoto } from './images.ts'
+import { Thumb } from './Thumb.tsx'
 
 const REASONS: Record<StockMove['reason'], string> = {
   vente: 'Vente', retour: 'Retour', reception: 'Réception', perte: 'Perte', inventaire: 'Inventaire',
@@ -12,6 +15,9 @@ type Props = { settings: Settings; items: Item[]; item: Item | null; refresh: ()
 
 export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
   const factor = moneyFactor(settings.currency)
+  const [name, setName] = useState(item?.name ?? '')
+  const [category, setCategory] = useState(item?.category ?? '')
+  const [image, setImage] = useState(item?.image ?? '')
   const [sellable, setSellable] = useState(item?.sellable ?? true)
   const [tracked, setTracked] = useState(item?.tracked ?? settings.type === 'boutique')
   const [recipe, setRecipe] = useState(
@@ -42,13 +48,36 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
     if (lines.some((l) => !l.qty)) return setError('Chaque ingrédient de la recette a besoin d’une quantité.')
 
     const body: ItemInput = {
-      name: field('name'), category: field('category'), barcode: field('barcode'), unit: field('unit'),
+      name, category, image, barcode: field('barcode'), unit: field('unit'),
       price, tax, sellable, tracked: isTracked, alertAt, active, recipe: lines as ItemInput['recipe'],
     }
     setBusy(true)
     try {
       if (item) await api('PUT', `/items/${item.id}`, body)
       else await api('POST', '/items', { item: body, stock })
+      await refresh()
+      onClose()
+    } catch (err) {
+      setError(message(err))
+      setBusy(false)
+    }
+  }
+
+  async function pickPhoto(file: File | undefined) {
+    if (!file) return
+    try {
+      setImage(await shrinkPhoto(file))
+      setError('')
+    } catch {
+      setError("Cette photo n'est pas lisible. Essayez un fichier JPEG ou PNG.")
+    }
+  }
+
+  async function remove() {
+    if (!confirm(`Supprimer « ${item!.name} » et son historique de stock ? C'est définitif.`)) return
+    setBusy(true)
+    try {
+      await api('DELETE', `/items/${item!.id}`)
       await refresh()
       onClose()
     } catch (err) {
@@ -69,12 +98,12 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
       >
         <label>
           Nom
-          <input name="name" required maxLength={80} defaultValue={item?.name} />
+          <input required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <div className="row">
           <label>
             Catégorie
-            <input name="category" required maxLength={40} defaultValue={item?.category} list="categories" />
+            <input required maxLength={40} value={category} onChange={(e) => setCategory(e.target.value)} list="categories" />
             <datalist id="categories">
               {[...new Set(items.map((i) => i.category))].map((c) => (
                 <option key={c} value={c} />
@@ -91,6 +120,42 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
             </datalist>
           </label>
         </div>
+        <fieldset>
+          <legend>Image</legend>
+          <div className="picture">
+            <Thumb item={{ image, name, category }} />
+            <label className="file">
+              <CameraIcon aria-hidden /> {/^(photo-|data:)/.test(image) ? 'Changer la photo' : 'Ajouter une photo'}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  void pickPhoto(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+            </label>
+            <small>Ou prenez un dessin ci-dessous. La baguette suit le nom de l'article.</small>
+          </div>
+          <div className="images">
+            <label title="Selon le nom">
+              <input type="radio" name="image" checked={!image} onChange={() => setImage('')} aria-label="Automatique, selon le nom" />
+              <MagicWandIcon weight="duotone" aria-hidden />
+            </label>
+            {IMAGES.map((i) => (
+              <label key={i.key} title={i.label}>
+                <input
+                  type="radio"
+                  name="image"
+                  checked={image === i.key}
+                  onChange={() => setImage(i.key)}
+                  aria-label={i.label}
+                />
+                <img src={i.url} alt="" />
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <label className="check">
           <input type="checkbox" checked={sellable} onChange={(e) => setSellable(e.target.checked)} />
           Vendu en caisse
@@ -193,9 +258,16 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
           {item ? "Enregistrer l'article" : "Ajouter l'article"}
         </button>
         {item && (
-          <button className="quiet" data-archive="1" disabled={busy}>
-            {item.active ? 'Archiver' : 'Remettre en vente'}
-          </button>
+          <div className="actions">
+            <button className="quiet" data-archive="1" disabled={busy}>
+              {item.active ? 'Archiver' : 'Remettre en vente'}
+            </button>
+            {!item.sold && (
+              <button type="button" className="quiet danger" disabled={busy} onClick={remove}>
+                <TrashIcon aria-hidden /> Supprimer
+              </button>
+            )}
+          </div>
         )}
       </form>
       {item && moves.length > 0 && (

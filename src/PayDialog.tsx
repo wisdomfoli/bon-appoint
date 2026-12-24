@@ -1,9 +1,11 @@
+import { CheckCircleIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { PAYMENTS, type Payment, type Sale, type Settings, type Shortage } from '../shared/types.ts'
 import { api, ApiError, message } from './api.ts'
 import type { Cart } from './App.tsx'
 import { Dialog } from './Dialog.tsx'
 import { input, money, moneyFactor, parse, PAYMENT_NAMES, qtyUnit } from './format.ts'
+import { PAYMENT_ICONS } from './icons.ts'
 import { Invoice } from './Invoice.tsx'
 
 type Props = { settings: Settings; cart: Cart; total: number; onPaid: () => Promise<void>; onClose: () => void }
@@ -23,6 +25,9 @@ export function PayDialog({ settings, cart, total, onPaid, onClose }: Props) {
   if (sale)
     return (
       <Dialog title={`Facture ${sale.number}`} onClose={onClose}>
+        <p className="paid">
+          <CheckCircleIcon weight="fill" aria-hidden /> Paiement enregistré
+        </p>
         {sale.payment === 'especes' && sale.received > sale.total && (
           <p className="display">
             À rendre <b>{money(sale.received - sale.total, settings.currency)}</b>
@@ -75,12 +80,16 @@ export function PayDialog({ settings, cart, total, onPaid, onClose }: Props) {
       >
         <fieldset className="choices">
           <legend>Moyen de paiement</legend>
-          {PAYMENTS.map((p) => (
-            <label key={p}>
-              <input type="radio" name="payment" checked={payment === p} onChange={() => setPayment(p)} />
-              {PAYMENT_NAMES[p]}
-            </label>
-          ))}
+          {PAYMENTS.map((p) => {
+            const PaymentIcon = PAYMENT_ICONS[p]
+            return (
+              <label key={p}>
+                <input type="radio" name="payment" checked={payment === p} onChange={() => setPayment(p)} />
+                <PaymentIcon weight="duotone" aria-hidden />
+                {PAYMENT_NAMES[p]}
+              </label>
+            )
+          })}
         </fieldset>
         {payment === 'especes' && (
           <>

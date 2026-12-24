@@ -15,6 +15,7 @@ export function openDb(path: string): Db {
       id INTEGER PRIMARY KEY,
       name TEXT NOT NULL,
       category TEXT NOT NULL,
+      image TEXT NOT NULL DEFAULT '',
       barcode TEXT NOT NULL,
       price INTEGER NOT NULL,
       tax INTEGER NOT NULL,
@@ -23,7 +24,12 @@ export function openDb(path: string): Db {
       tracked INTEGER NOT NULL,
       stock INTEGER NOT NULL DEFAULT 0,
       alertAt INTEGER NOT NULL,
-      active INTEGER NOT NULL
+      active INTEGER NOT NULL,
+      sold INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS photos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      data BLOB NOT NULL
     ) STRICT;
     CREATE UNIQUE INDEX IF NOT EXISTS items_barcode ON items (barcode) WHERE barcode <> '' AND active = 1;
     CREATE TABLE IF NOT EXISTS recipes (
@@ -81,6 +87,15 @@ export function openDb(path: string): Db {
     CREATE INDEX IF NOT EXISTS stock_moves_item ON stock_moves (itemId, id);
     CREATE INDEX IF NOT EXISTS sale_lines_sale ON sale_lines (saleId);
   `)
+  // Bases créées par une version plus ancienne.
+  const missing = (column: string) => !db.prepare("SELECT 1 FROM pragma_table_info('items') WHERE name = ?").get(column)
+  if (missing('image')) db.exec("ALTER TABLE items ADD COLUMN image TEXT NOT NULL DEFAULT ''")
+  if (missing('sold'))
+    transaction(db, () =>
+      db.exec(`ALTER TABLE items ADD COLUMN sold INTEGER NOT NULL DEFAULT 0;
+        UPDATE items SET sold = 1 WHERE name IN (SELECT name FROM sale_lines)
+          OR id IN (SELECT itemId FROM stock_moves WHERE saleId IS NOT NULL)`),
+    )
   return db
 }
 

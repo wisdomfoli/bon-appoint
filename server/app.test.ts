@@ -1,6 +1,9 @@
 import type { AddressInfo } from 'node:net'
 import type { Server } from 'node:http'
 import { randomUUID } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import express from 'express'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { taxBreakdown } from '../shared/money.ts'
@@ -42,6 +45,25 @@ test('la taxe est extraite du prix TTC et la somme retombe juste', () => {
     { rate: 0, net: 500, tax: 0 },
     { rate: 1800, net: 1001, tax: 180 },
   ])
+})
+
+test("une base créée avant les images s'ouvre et garde ses articles", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'caisse-'))
+  const old = openDb(join(dir, 'caisse.db'))
+  old.exec(`ALTER TABLE items DROP COLUMN image;
+    ALTER TABLE items DROP COLUMN sold;
+    INSERT INTO items (name, category, barcode, price, tax, unit, sellable, tracked, alertAt, active)
+    VALUES ('Riz', 'Épicerie', '', 650, 0, 'kg', 1, 1, 0, 1), ('Savon', 'Hygiène', '', 350, 0, 'pièce', 1, 1, 0, 1);
+    INSERT INTO sales VALUES (1, 'x', 'facture', 'F-2026-0001', '', '', 'carte', 650, 650, '2026-12-24', '', '{}', NULL);
+    INSERT INTO sale_lines (saleId, name, unit, qty, price, tax, total) VALUES (1, 'Riz', 'kg', 1000, 650, 0, 650)`)
+  old.close()
+  const db = openDb(join(dir, 'caisse.db'))
+  expect(db.prepare('SELECT name, image, sold FROM items ORDER BY id').all().map((r) => ({ ...r }))).toEqual([
+    { name: 'Riz', image: '', sold: 1 },
+    { name: 'Savon', image: '', sold: 0 },
+  ])
+  db.close()
+  rmSync(dir, { recursive: true })
 })
 
 describe('boutique', () => {
@@ -116,6 +138,42 @@ describe('boutique', () => {
     expect((await call<Sale[]>('GET', `/sales?day=${day}`)).body[0]).toEqual(sale)
   })
 
+  test('un article jamais vendu se supprime, un article vendu reste', async () => {
+    const [riz, savon, jus] = [await find('Riz'), await find('Savon'), await find('Jus de mangue')]
+    await call('POST', '/sales', payment([{ itemId: riz.id, qty: 1000 }]))
+    await call('POST', '/orders', { label: 'Afi', lines: [{ itemId: jus.id, qty: 1000 }] })
+    expect((await find('Riz')).sold).toBe(true)
+    expect((await call('DELETE', `/items/${riz.id}`)).status).toBe(409)
+    expect((await call('DELETE', `/items/${jus.id}`)).body.error).toContain('commande')
+    expect((await call('DELETE', `/items/${savon.id}`)).status).toBe(200)
+    expect((await call('DELETE', `/items/${savon.id}`)).status).toBe(404)
+    expect((await state()).items.map((i) => i.name)).not.toContain('Savon')
+  })
+
+  test("la photo d'un article est gardée, remplacée, puis effacée avec lui", async () => {
+    const { id, ...savon } = await find('Savon')
+    const jpeg = (byte: number) => `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, byte, 1, 2]).toString('base64')}`
+    const photo = (image: string) => fetch(`${base}/photos/${image.replace('photo-', '')}`)
+    await call('PUT', `/items/${id}`, { ...savon, image: jpeg(1) })
+    const first = (await find('Savon')).image
+    const res = await photo(first)
+    expect(res.headers.get('content-type')).toBe('image/jpeg')
+    expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([0xff, 0xd8, 0xff, 1, 1, 2])
+
+    await call('PUT', `/items/${id}`, { ...savon, image: first, price: 400 })
+    expect((await photo(first)).status).toBe(200)
+    await call('PUT', `/items/${id}`, { ...savon, image: jpeg(2) })
+    const second = (await find('Savon')).image
+    expect(second).not.toBe(first)
+    expect((await photo(first)).status).toBe(404)
+    await call('DELETE', `/items/${id}`)
+    expect((await photo(second)).status).toBe(404)
+
+    const { id: rizId, ...riz } = await find('Riz')
+    const svg = `data:image/svg+xml;base64,${Buffer.from('<svg onload="alert(1)"/>').toString('base64')}`
+    expect((await call('PUT', `/items/${rizId}`, { ...riz, image: svg })).status).toBe(400)
+  })
+
   test('les entrées invalides et les autres sites sont refusés', async () => {
     const savon = await find('Savon')
     expect((await call('POST', '/sales', payment([]))).body.error).toBe('La commande est vide.')
@@ -143,6 +201,10 @@ describe('restaurant', () => {
     expect((await state()).orders).toEqual([])
     expect((await call('POST', '/sales', payment(lines, { orderId: id }))).status).toBe(409)
     expect((await find('Riz')).stock).toBe(19600)
+  })
+
+  test('un ingrédient utilisé ne peut pas être supprimé', async () => {
+    expect((await call('DELETE', `/items/${(await find('Riz')).id}`)).body.error).toContain('sert à préparer')
   })
 
   test('un ingrédient utilisé ne peut pas être archivé', async () => {

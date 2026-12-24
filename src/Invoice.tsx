@@ -1,3 +1,4 @@
+import { FilePdfIcon, PrinterIcon } from '@phosphor-icons/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { taxBreakdown } from '../shared/money.ts'
@@ -94,8 +95,12 @@ export function Invoice({ sale, children }: { sale: Sale; children?: ReactNode }
     <>
       <Paper sale={sale} format="rouleau" />
       <div className="actions">
-        <button onClick={() => setPrinting('rouleau')}>Imprimer le ticket</button>
-        <button onClick={() => setPrinting('a4')}>Imprimer en A4 ou PDF</button>
+        <button onClick={() => setPrinting('rouleau')}>
+          <PrinterIcon aria-hidden /> Imprimer le ticket
+        </button>
+        <button onClick={() => setPrinting('a4')}>
+          <FilePdfIcon aria-hidden /> Imprimer en A4 ou PDF
+        </button>
         {children}
       </div>
       {printing && createPortal(<div className="print"><Paper sale={sale} format={printing} /></div>, document.body)}

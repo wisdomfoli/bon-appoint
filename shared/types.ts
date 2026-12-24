@@ -28,6 +28,11 @@ export type RecipeLine = { ingredientId: number; qty: number }
 export type ItemInput = {
   name: string
   category: string
+  /**
+   * Clé d'un dessin livré avec la caisse, ou « photo-12 » pour une photo de l'utilisateur.
+   * Vide : dessin choisi d'après le nom. À l'envoi, une nouvelle photo arrive en « data:image/jpeg ».
+   */
+  image: string
   barcode: string
   price: number
   tax: number
@@ -39,7 +44,7 @@ export type ItemInput = {
   recipe: RecipeLine[]
 }
 
-export type Item = ItemInput & { id: number; stock: number }
+export type Item = ItemInput & { id: number; stock: number; sold: boolean }
 
 export type LineInput = { itemId: number; qty: number }
 export type OpenOrder = { id: number; label: string; createdAt: string; lines: LineInput[] }
