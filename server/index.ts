@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import express from 'express'
 import helmet from 'helmet'
-import { createApi } from './app.ts'
+import { createApi, localOnly } from './app.ts'
 import { openDb } from './db.ts'
 
 const dir = resolve(process.env.CAISSE_DATA ?? 'data')
@@ -25,6 +26,7 @@ backupToday()
 setInterval(backupToday, 3_600_000)
 
 const app = express()
+const server = createServer(app)
 if (process.env.NODE_ENV === 'production') {
   // Servi en http sur localhost : pas de passage forcé en https.
   app.use(helmet({ strictTransportSecurity: false, contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } }))
@@ -32,12 +34,19 @@ if (process.env.NODE_ENV === 'production') {
   app.use(express.static('dist'))
 } else {
   app.use('/api', createApi(db))
-  const { createServer } = await import('vite')
-  const vite = await createServer({ server: { middlewareMode: true } })
-  app.use(vite.middlewares)
+  const { createServer: createVite } = await import('vite')
+  const vite = await createVite({
+    server: {
+      middlewareMode: true,
+      // Sans ce serveur, Vite ouvre son WebSocket sur toutes les interfaces réseau.
+      ws: { server },
+      // Vite sert tout le dossier du projet : la base de la caisse doit rester illisible.
+      fs: { deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**', '*.db', '*.db-*'] },
+    },
+  })
+  app.use(localOnly, vite.middlewares)
 }
 
-app.listen(port, '127.0.0.1', (err) => {
-  if (err) throw err
+server.listen(port, '127.0.0.1', () => {
   console.log(`Caisse ouverte sur http://localhost:${port}`)
 })

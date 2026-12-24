@@ -65,7 +65,7 @@ const stockBody = z.object({
 
 // La caisse n'a pas de mot de passe : elle ne répond qu'à cette machine. Ce contrôle empêche
 // un site ouvert dans le même navigateur de la piloter (CSRF, DNS rebinding).
-const localOnly: RequestHandler = (req, res, next) => {
+export const localOnly: RequestHandler = (req, res, next) => {
   const local = (host: string) => ['localhost', '127.0.0.1'].includes(host)
   const origin = req.headers.origin
   if (local(req.hostname) && (!origin || (URL.canParse(origin) && new URL(origin).host === req.headers.host))) next()
