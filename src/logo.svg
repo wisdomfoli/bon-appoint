@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="11 14 132 132">
+  <mask id="appoint">
+    <rect width="160" height="160" fill="#fff" />
+    <circle cx="59" cy="102" r="26.5" />
+  </mask>
+  <rect x="11" y="14" width="132" height="132" rx="29" fill="#0f5f49" />
+  <path mask="url(#appoint)" fill="#fff" d="M46 36H88A21 21 0 0 1 98.88 74.96A25 25 0 0 1 92 124H46z" />
+  <circle cx="59" cy="102" r="22" fill="#fff" />
+</svg>

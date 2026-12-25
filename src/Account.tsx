@@ -1,7 +1,7 @@
-import { StorefrontIcon } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import { account, commerces, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
+import logo from './logo.svg'
 import { Showcase } from './Showcase.tsx'
 
 const token = () => location.hash.slice(1)
@@ -12,9 +12,7 @@ function Page({ title, children }: { title: string; children: ReactNode }) {
       <Showcase type="tous" />
       <div className="form">
         <header>
-          <span className="logo">
-            <StorefrontIcon aria-hidden />
-          </span>
+          <img className="logo" src={logo} alt="" />
           <p className="brand">Bon Appoint</p>
           <p>Vos ventes, votre stock et vos factures, pour tous vos commerces.</p>
         </header>
