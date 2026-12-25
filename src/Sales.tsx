@@ -210,7 +210,8 @@ export function Sales({ settings, refresh, isManager }: Props) {
                   return (
                     <tr key={c.id}>
                       <td>
-                        {dateTime(c.closedAt)} {c.seller && <small>par {c.seller}</small>} {c.note && <small>{c.note}</small>}
+                        {dateTime(c.closedAt)} {c.seller && <small>par {c.seller}</small>}{' '}
+                        {c.counted > c.kept && <small>{fmt(c.counted - c.kept)} retirés</small>} {c.note && <small>« {c.note} »</small>}
                       </td>
                       <td className="num extra">{fmt(c.opening + c.cash)}</td>
                       <td className="num">{fmt(c.counted)}</td>

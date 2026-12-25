@@ -114,9 +114,11 @@ test('remise, clôture et codes vendeurs', async ({ page }) => {
   await page.getByRole('button', { name: 'Clôturer la caisse' }).click()
   await page.getByLabel('Espèces dans la caisse au départ').fill('1000')
   await page.getByLabel('Espèces comptées').fill('1500')
+  await page.getByLabel('Espèces laissées pour la prochaine fois').fill('1000')
   await expect(page.getByText('Il manque 100 F CFA')).toBeVisible()
   await page.getByRole('button', { name: 'Enregistrer la clôture' }).click()
   await expect(page.getByRole('cell', { name: 'Il manque 100 F CFA' })).toBeVisible()
+  await expect(page.getByText('500 F CFA retirés')).toBeVisible()
 
   const add = async (name: string, code: string) => {
     await page.getByRole('button', { name: 'Ajouter un vendeur' }).click()
