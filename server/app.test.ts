@@ -281,10 +281,34 @@ describe('boutique', () => {
     expect((await call('DELETE', `/sellers/${afi.id}`, undefined, as(boss))).status).toBe(409)
     await call('PUT', `/sellers/${koffi.id}/code`, { code: '0000' }, as(boss))
     expect((await call('GET', '/closings/next', undefined, as(clerk))).status).toBe(401)
+
+    // Un vendeur ne peut pas cacher un manque en baissant les espèces de départ.
+    const again = (await cookieOf('/login', { id: koffi.id, code: '0000' })).cookie
+    const close = async (more: object, cookie: string) => {
+      const { previousId, lastSaleId, opening } = (await call<NextClosing>('GET', '/closings/next', undefined, as(cookie))).body
+      return (await call('POST', '/closings', { previousId, lastSaleId, opening, counted: 1000, kept: 1000, note: '', ...more }, as(cookie))).status
+    }
+    expect(await close({}, again)).toBe(201)
+    expect(await close({ opening: 200 }, again)).toBe(403)
+    expect(await close({}, again)).toBe(201)
+    expect(await close({ opening: 200 }, boss)).toBe(201)
+
+    // Changer son propre code ferme ses autres sessions, pas celle en cours.
+    const other = (await cookieOf('/login', { id: afi.id, code: '1234' })).cookie
+    const changed = await fetch(`${base}/sellers/${afi.id}/code`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', ...as(boss) },
+      body: JSON.stringify({ code: '4321' }),
+    })
+    const fresh = changed.headers.get('set-cookie') ?? ''
+    expect((await call('GET', '/closings/next', undefined, as(other))).status).toBe(401)
+    expect((await call('GET', '/closings/next', undefined, as(boss))).status).toBe(401)
+    expect((await call('GET', '/closings/next', undefined, as(fresh))).status).toBe(200)
+
     for (let i = 0; i < 5; i++) await cookieOf('/login', { id: koffi.id, code: '9999' })
     expect((await cookieOf('/login', { id: koffi.id, code: '0000' })).status).toBe(429)
-    await call('DELETE', `/sellers/${koffi.id}`, undefined, as(boss))
-    expect((await call('DELETE', `/sellers/${afi.id}`, undefined, as(boss))).status).toBe(200)
+    await call('DELETE', `/sellers/${koffi.id}`, undefined, as(fresh))
+    expect((await call('DELETE', `/sellers/${afi.id}`, undefined, as(fresh))).status).toBe(200)
     expect((await state()).items.length).toBeGreaterThan(0)
   })
 

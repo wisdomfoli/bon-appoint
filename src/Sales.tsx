@@ -228,6 +228,7 @@ export function Sales({ settings, refresh, isManager }: Props) {
       {closing && (
         <ClosingDialog
           currency={settings.currency}
+          isManager={isManager}
           onSaved={async () => {
             await Promise.all([load(), refresh('Clôture enregistrée.')])
           }}

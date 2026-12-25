@@ -116,8 +116,9 @@ export function createApi(db: Db) {
   const signIn = (res: express.Response, value: string) =>
     res.cookie('caisse', value, { httpOnly: true, sameSite: 'strict', path: '/api' })
   const seller = (res: express.Response) => (res.locals.me as Seller | null)?.name ?? ''
+  const isManager = (res: express.Response) => !res.locals.sellers.length || res.locals.me?.role === 'gerant'
   const manager: RequestHandler = (_req, res, next) => {
-    if (!res.locals.sellers.length || res.locals.me?.role === 'gerant') next()
+    if (isManager(res)) next()
     else res.status(403).json({ error: 'Réservé au gérant.' })
   }
 
@@ -163,7 +164,8 @@ export function createApi(db: Db) {
   api.put('/sellers/:id/code', manager, (req, res) => {
     const target = id.parse(req.params.id)
     staff.changeCode(db, target, z.object({ code }).parse(req.body).code)
-    if (target !== res.locals.me?.id) sessions.stopAll(target)
+    sessions.stopAll(target)
+    if (target === res.locals.me?.id) signIn(res, sessions.start(target))
     res.json({})
   })
   api.delete('/sellers/:id', manager, (req, res) => {
@@ -235,7 +237,7 @@ export function createApi(db: Db) {
   })
   api.get('/closings/next', (_req, res) => void res.json(shop.nextClosing(db)))
   api.post('/closings', (req, res) => {
-    shop.closeTill(db, closingBody.parse(req.body), seller(res))
+    shop.closeTill(db, closingBody.parse(req.body), seller(res), isManager(res))
     res.status(201).json({})
   })
 

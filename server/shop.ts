@@ -430,12 +430,15 @@ export function nextClosing(db: Db): NextClosing {
 
 export type ClosingInput = Pick<Closing, 'opening' | 'counted' | 'kept' | 'note'> & Pick<NextClosing, 'previousId' | 'lastSaleId'>
 
-export function closeTill(db: Db, input: ClosingInput, seller = '') {
+export function closeTill(db: Db, input: ClosingInput, seller: string, isManager: boolean) {
   transaction(db, () => {
     const next = nextClosing(db)
     // Une vente ou une clôture faite entre-temps fausserait l'écart affiché.
     if (next.previousId !== input.previousId || next.lastSaleId !== input.lastSaleId)
       throw new ShopError(409, 'La caisse a changé pendant le comptage. Fermez cette fenêtre et recommencez.')
+    // Baisser le départ cacherait un manque.
+    if (!isManager && next.previousId && input.opening !== next.opening)
+      throw new ShopError(403, 'Seul le gérant peut changer les espèces de départ.')
     if (input.kept > input.counted) throw new ShopError(400, 'Vous ne pouvez pas laisser plus que ce que vous avez compté.')
     db.prepare(
       `INSERT INTO closings (closedAt, lastSaleId, opening, cash, counted, kept, note, seller) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,

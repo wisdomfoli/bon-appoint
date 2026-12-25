@@ -5,9 +5,9 @@ import { BusyButton } from './BusyButton.tsx'
 import { Dialog } from './Dialog.tsx'
 import { dateTime, gap, input, money, moneyFactor, parse } from './format.ts'
 
-type Props = { currency: Currency; onSaved: () => Promise<void>; onClose: () => void }
+type Props = { currency: Currency; isManager: boolean; onSaved: () => Promise<void>; onClose: () => void }
 
-export function ClosingDialog({ currency, onSaved, onClose }: Props) {
+export function ClosingDialog({ currency, isManager, onSaved, onClose }: Props) {
   const factor = moneyFactor(currency)
   const fmt = (amount: number) => money(amount, currency)
   const [next, setNext] = useState<NextClosing | null>(null)
@@ -62,11 +62,19 @@ export function ClosingDialog({ currency, onSaved, onClose }: Props) {
             <p>
               {next.since ? `Ventes depuis la clôture du ${dateTime(next.since)}.` : 'Première clôture : toutes les ventes faites jusqu’ici.'}
             </p>
-            <label>
-              Espèces dans la caisse au départ
-              <input required inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} />
-            </label>
+            {(isManager || !next.previousId) && (
+              <label>
+                Espèces dans la caisse au départ
+                <input required inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} />
+              </label>
+            )}
             <dl className="sums">
+              {!isManager && next.previousId > 0 && (
+                <div>
+                  <dt>Laissé à la dernière clôture</dt>
+                  <dd>{fmt(next.opening)}</dd>
+                </div>
+              )}
               <div>
                 <dt>Ventes en espèces</dt>
                 <dd>{fmt(next.cash)}</dd>
