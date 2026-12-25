@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test'
 
 test('du premier lancement à l’avoir', async ({ page }) => {
   await page.goto('/')
+  await expect(page).toHaveTitle('Bon Appoint')
   await page.getByRole('radio', { name: 'Boutique' }).check()
   await page.getByLabel('Nom du commerce').fill('Boutique Essai')
   await page.getByLabel('Ajouter un logo').setInputFiles('src/images/pain.webp')
@@ -29,6 +30,7 @@ test('du premier lancement à l’avoir', async ({ page }) => {
   await ticket.getByRole('button', { name: 'Vider' }).click()
   await confirm.getByRole('button', { name: 'Vider' }).click()
   await expect(ticket.getByRole('listitem')).toHaveCount(0)
+  await expect(page.getByText('Commande vidée.')).toBeVisible()
 
   // Mise en attente, reprise, encaissement.
   await savon.click()
@@ -43,6 +45,7 @@ test('du premier lancement à l’avoir', async ({ page }) => {
 
   const invoice = page.getByRole('dialog', { name: /Facture F-\d{4}-0001/ })
   await expect(invoice.getByText('Paiement enregistré')).toBeVisible()
+  await expect(page.getByText('Vente enregistrée.')).toBeVisible()
   const logo = invoice.locator('header img')
   await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await invoice.getByRole('button', { name: 'Vente suivante' }).click()
@@ -54,8 +57,9 @@ test('du premier lancement à l’avoir', async ({ page }) => {
   await page.getByRole('button', { name: 'Annuler cette facture' }).click()
   await page.getByLabel('Raison').fill('Essai')
   await page.getByRole('button', { name: "Créer l'avoir" }).click()
+  await expect(page.getByText('Facture annulée, avoir créé.')).toBeVisible()
   await page.getByRole('dialog', { name: /Avoir A-\d{4}-0001/ }).getByRole('button', { name: 'Fermer' }).click()
-  await page.getByRole('button', { name: 'Caisse' }).click()
+  await page.getByRole('button', { name: 'Caisse', exact: true }).click()
   await expect(savon).toContainText(`Reste ${stock}`)
 
   // Réglages : le bouton tourne pendant l'envoi, puis confirme.
@@ -69,6 +73,7 @@ test('du premier lancement à l’avoir', async ({ page }) => {
   await save.click()
   await expect(save).toBeDisabled()
   await expect(save).toHaveAttribute('aria-busy', 'true')
+  await expect(page.getByText('Réglages enregistrés.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Enregistré', exact: true })).toBeEnabled()
   await expect(save).toBeEnabled()
 
@@ -78,4 +83,70 @@ test('du premier lancement à l’avoir', async ({ page }) => {
   ])
   expect(download.suggestedFilename()).toMatch(/^caisse-.*\.db$/)
   expect(readFileSync(await download.path()).subarray(0, 15).toString()).toBe('SQLite format 3')
+})
+
+test('remise, clôture et codes vendeurs', async ({ page }) => {
+  await page.goto('/')
+  const savon = page.getByRole('region', { name: 'Articles' }).getByRole('button', { name: /Savon/ })
+  const ticket = page.getByRole('complementary', { name: 'Commande en cours' })
+  await savon.click()
+  await savon.click()
+  await ticket.getByRole('button', { name: 'Remise sur Savon' }).click()
+  await page.getByLabel('Remise (%)').fill('10')
+  await page.getByRole('button', { name: 'Appliquer la remise' }).click()
+  await expect(page.getByText('Remise appliquée.')).toBeVisible()
+  await ticket.getByRole('button', { name: 'Remise sur le total' }).click()
+  await page.getByText('Montant', { exact: true }).click()
+  await page.getByLabel('Remise (XOF)').fill('30')
+  await page.getByRole('button', { name: 'Appliquer la remise' }).click()
+  await expect(ticket.getByText('Total 600 F CFA')).toBeVisible()
+  await ticket.getByRole('button', { name: 'Encaisser' }).click()
+  await page.getByRole('button', { name: 'Valider le paiement' }).click()
+  const invoice = page.getByRole('dialog', { name: /Facture F-/ })
+  await expect(invoice.getByText('Sous-total')).toBeVisible()
+  await invoice.getByRole('button', { name: 'Vente suivante' }).click()
+
+  await page.getByRole('button', { name: 'Ventes' }).click()
+  await page.getByRole('button', { name: 'Mois', exact: true }).click()
+  await expect(page.getByText('Total du mois')).toBeVisible()
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exporter pour Excel' }).click()])
+  expect(readFileSync(await file.path(), 'utf8')).toMatch(/Facture;.*;Espèces;100;600;0;600\r\n/)
+  await page.getByRole('button', { name: 'Clôturer la caisse' }).click()
+  await page.getByLabel('Espèces dans la caisse au départ').fill('1000')
+  await page.getByLabel('Espèces comptées').fill('1500')
+  await expect(page.getByText('Il manque 100 F CFA')).toBeVisible()
+  await page.getByRole('button', { name: 'Enregistrer la clôture' }).click()
+  await expect(page.getByRole('cell', { name: 'Il manque 100 F CFA' })).toBeVisible()
+
+  const add = async (name: string, code: string) => {
+    await page.getByRole('button', { name: 'Ajouter un vendeur' }).click()
+    await page.getByLabel('Nom', { exact: true }).fill(name)
+    await page.getByLabel('Code (4 à 8 chiffres)').fill(code)
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+    await expect(page.getByRole('button', { name: `Retirer ${name}` })).toBeVisible()
+  }
+  await page.getByRole('button', { name: 'Réglages' }).click()
+  await add('Afi', '1234')
+  await add('Koffi', '5678')
+
+  // La commande commencée survit au changement de vendeur.
+  await page.getByRole('button', { name: 'Caisse', exact: true }).click()
+  await savon.click()
+  await page.getByRole('button', { name: 'Afi : verrouiller la caisse' }).click()
+  await page.getByText('Koffi').click()
+  await page.getByLabel('Code').fill('1111')
+  await page.getByRole('button', { name: 'Ouvrir la caisse' }).click()
+  await expect(page.getByText('Code faux.')).toBeVisible()
+  await page.getByLabel('Code').fill('5678')
+  await page.getByRole('button', { name: 'Ouvrir la caisse' }).click()
+  await expect(ticket.getByRole('listitem')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Réglages' })).toBeHidden()
+  await ticket.getByRole('button', { name: 'Encaisser' }).click()
+  await page.getByRole('button', { name: 'Valider le paiement' }).click()
+  await expect(page.getByText('Servi par Koffi')).toBeVisible()
+  await page.getByRole('button', { name: 'Vente suivante' }).click()
+  await page.getByRole('button', { name: 'Ventes' }).click()
+  await page.getByRole('button', { name: /^F-\d{4}-0003$/ }).click()
+  await expect(page.getByRole('button', { name: 'Imprimer le ticket' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Annuler cette facture' })).toBeHidden()
 })

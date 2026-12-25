@@ -1,5 +1,5 @@
 {
-  "name": "caisse",
+  "name": "bon-appoint",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -9,11 +9,13 @@
   "scripts": {
     "dev": "tsx server/index.ts",
     "build": "vite build",
-    "start": "vite build && NODE_ENV=production tsx server/index.ts",
+    "start": "vite build && tsx server/index.ts --production",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint"
+    "lint": "oxlint",
+    "codes:effacer": "tsx server/effacer-codes.ts",
+    "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "dependencies": {
     "@fontsource/montserrat": "^5.3.1",

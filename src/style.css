@@ -166,8 +166,16 @@ select {
 input::placeholder {
   color: var(--soft);
 }
+/* Safari garde sinon sa petite liste d'origine, sans hauteur ni bordure. */
+select {
+  appearance: none;
+  padding-right: 2.5rem;
+  background: var(--paper)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2316181d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right 0.9rem center / 1rem;
+}
 select:disabled {
-  background: var(--canvas);
+  background-color: var(--canvas);
   color: var(--soft);
   opacity: 1;
 }
@@ -228,10 +236,18 @@ button.primary[aria-busy='true'] {
 .notice {
   position: fixed;
   inset: 1rem 1rem auto;
-  z-index: 3;
-  display: grid;
-  justify-items: center;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
   pointer-events: none;
+}
+.notice:popover-open {
+  display: grid;
+  align-content: start;
+  justify-items: center;
 }
 .notice p {
   display: flex;
@@ -622,6 +638,36 @@ button.primary[aria-busy='true'] {
 .ticket input {
   font-weight: 400;
 }
+.ticket li .off {
+  width: auto;
+  min-width: 2.75rem;
+  margin-left: auto;
+  padding-inline: 0.5rem;
+  border-color: transparent;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.ticket li .off svg {
+  font-size: 1.1rem;
+}
+.ticket li .off.on,
+.ticket .reduce {
+  color: var(--green);
+}
+.ticket .reduce {
+  justify-content: flex-start;
+  padding-inline: 0;
+}
+.ticket .reduce:hover:enabled {
+  background: none;
+  text-decoration: underline;
+}
+.ticket .reduce b {
+  margin-left: auto;
+}
+.who {
+  margin-left: -0.75rem;
+}
 p.total {
   display: flex;
   align-items: baseline;
@@ -709,6 +755,54 @@ p.total {
   border-radius: 6px;
   background: var(--alert-bg);
   color: var(--alert);
+  font-weight: 600;
+}
+.period {
+  align-items: end;
+}
+.period .categories {
+  flex: 1;
+}
+.range {
+  color: var(--soft);
+}
+.best,
+.closings {
+  display: grid;
+  gap: 0.75rem;
+}
+.best ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.best li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.best li small {
+  margin-left: auto;
+}
+.best li b {
+  min-width: 7.5rem;
+  text-align: right;
+}
+.by {
+  white-space: nowrap;
+}
+.sums div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0;
+}
+.sums dt {
+  color: var(--soft);
+}
+.sums dd {
   font-weight: 600;
 }
 .day {
@@ -865,6 +959,12 @@ legend {
   text-align: center;
   cursor: pointer;
 }
+.choices.two {
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+}
+.choices.two legend {
+  grid-column: 1 / -1;
+}
 .choices svg {
   font-size: 1.5rem;
 }
@@ -943,7 +1043,7 @@ legend {
 .images svg {
   font-size: 1.5rem;
 }
-.form input[data-focus] {
+.form input[data-focus][inputmode] {
   min-height: 3.75rem;
   font-size: 1.625rem;
   font-weight: 600;
@@ -1056,8 +1156,8 @@ summary + .form {
   margin-top: 1.5rem;
 }
 
-/* Sauvegarde */
-.backup {
+/* Vendeurs et sauvegarde, dans les réglages */
+.panel {
   display: grid;
   justify-items: start;
   gap: 0.75rem;
@@ -1065,9 +1165,50 @@ summary + .form {
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-.backup p {
+.panel > p {
   max-width: 38rem;
   color: var(--soft);
+}
+
+.sellers {
+  width: 100%;
+}
+.sellers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.sellers li > span {
+  flex: 1 1 9rem;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 40rem) {
+  .sellers li > span {
+    flex-basis: 100%;
+  }
+  .sellers li .quiet:first-of-type {
+    margin-left: -0.75rem;
+  }
+}
+.lock {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1rem;
+  min-height: 100dvh;
+  padding: 2rem 1rem;
+}
+.lock img {
+  max-width: 12rem;
+  height: 5rem;
+  object-fit: contain;
+}
+.lock .form {
+  width: min(24rem, 100%);
+  margin-top: 1rem;
 }
 
 /* Fenêtres */
@@ -1084,6 +1225,8 @@ dialog:focus-visible {
 }
 dialog[open] {
   display: grid;
+  /* Sans cette ligne, Safari étire la fenêtre sur toute la hauteur de l'écran. */
+  align-content: start;
   gap: 1.25rem;
 }
 dialog::backdrop {
@@ -1176,6 +1319,11 @@ dialog:has(> .confirm) {
   text-align: right;
   vertical-align: top;
   overflow-wrap: normal;
+}
+.paper td small {
+  display: block;
+  color: inherit;
+  font-size: 0.9em;
 }
 .paper td:not(:first-child) {
   white-space: nowrap;

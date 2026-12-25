@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import express from 'express'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import { taxBreakdown } from '../shared/money.ts'
-import type { BusinessType, Item, Sale, State } from '../shared/types.ts'
+import { priceOrder, taxBreakdown } from '../shared/money.ts'
+import type { BusinessType, Closing, Item, NextClosing, Sale, State } from '../shared/types.ts'
 import { createApi } from './app.ts'
 import { openDb } from './db.ts'
 
@@ -53,6 +53,11 @@ test("une base créée avant les images s'ouvre et garde ses articles", () => {
   const old = openDb(join(dir, 'caisse.db'))
   old.exec(`ALTER TABLE items DROP COLUMN image;
     ALTER TABLE items DROP COLUMN sold;
+    ALTER TABLE orders DROP COLUMN discount;
+    ALTER TABLE order_lines DROP COLUMN discount;
+    ALTER TABLE sales DROP COLUMN seller;
+    ALTER TABLE sale_lines DROP COLUMN discount;
+    ALTER TABLE sale_lines DROP COLUMN share;
     INSERT INTO items (name, category, barcode, price, tax, unit, sellable, tracked, alertAt, active)
     VALUES ('Riz', 'Épicerie', '', 650, 0, 'kg', 1, 1, 0, 1), ('Savon', 'Hygiène', '', 350, 0, 'pièce', 1, 1, 0, 1);
     INSERT INTO sales VALUES (1, 'x', 'facture', 'F-2026-0001', '', '', 'carte', 650, 650, '2026-12-24', '', '{}', NULL);
@@ -63,8 +68,20 @@ test("une base créée avant les images s'ouvre et garde ses articles", () => {
     { name: 'Riz', image: '', sold: 1 },
     { name: 'Savon', image: '', sold: 0 },
   ])
+  expect({ ...db.prepare('SELECT seller FROM sales').get() }).toEqual({ seller: '' })
+  expect({ ...db.prepare('SELECT discount, share FROM sale_lines').get() }).toEqual({ discount: 0, share: 0 })
   db.close()
   rmSync(dir, { recursive: true })
+})
+
+test('une remise sur le total se répartit au franc près', () => {
+  const lines = [{ price: 1000, qty: 1000 }, { price: 1000, qty: 1000 }, { price: 1000, qty: 1000 }]
+  const priced = priceOrder(lines, { kind: 'amount', value: 100 })
+  expect(priced).toMatchObject({ subtotal: 3000, discount: 100, total: 2900 })
+  expect(priced.lines.map((l) => l.share)).toEqual([33, 34, 33])
+  expect(priceOrder([{ price: 350, qty: 1000, discount: { kind: 'percent', value: 1000 } }]).total).toBe(315)
+  expect(priceOrder([{ price: 350, qty: 1000 }], { kind: 'amount', value: 9999 })).toMatchObject({ discount: 350, total: 0 })
+  expect(priceOrder([{ price: 0, qty: 1000 }], { kind: 'percent', value: 5000 }).total).toBe(0)
 })
 
 describe('boutique', () => {
@@ -117,7 +134,7 @@ describe('boutique', () => {
     expect((await find('Savon')).stock).toBe(40000)
     expect((await cancel()).status).toBe(409)
     const day = new Date().toLocaleDateString('sv')
-    const sales = (await call<Sale[]>('GET', `/sales?day=${day}`)).body
+    const sales = (await call<Sale[]>('GET', `/sales?from=${day}&to=${day}`)).body
     expect(sales.reduce((sum, s) => sum + s.total, 0)).toBe(0)
   })
 
@@ -136,7 +153,7 @@ describe('boutique', () => {
     const sale = (await call<Sale>('POST', '/sales', payment([{ itemId: id, qty: 1000 }]))).body
     await call('PUT', `/items/${id}`, { ...savon, price: 999 })
     const day = new Date().toLocaleDateString('sv')
-    expect((await call<Sale[]>('GET', `/sales?day=${day}`)).body[0]).toEqual(sale)
+    expect((await call<Sale[]>('GET', `/sales?from=${day}&to=${day}`)).body[0]).toEqual(sale)
   })
 
   test('un article jamais vendu se supprime, un article vendu reste', async () => {
@@ -173,6 +190,102 @@ describe('boutique', () => {
     const { id: rizId, ...riz } = await find('Riz')
     const svg = `data:image/svg+xml;base64,${Buffer.from('<svg onload="alert(1)"/>').toString('base64')}`
     expect((await call('PUT', `/items/${rizId}`, { ...riz, image: svg })).status).toBe(400)
+  })
+
+  test('une remise baisse le total, la taxe et l’avoir', async () => {
+    const savon = await find('Savon')
+    const riz = await find('Riz')
+    const lines = [
+      { itemId: savon.id, qty: 2000, discount: { kind: 'percent', value: 1000 } },
+      { itemId: riz.id, qty: 1000 },
+    ]
+    const discount = { kind: 'amount', value: 80 }
+    const { id } = (await call<{ id: number }>('POST', '/orders', { label: 'Afi', lines, discount })).body
+    expect((await state()).orders[0]).toMatchObject({ discount, lines: [lines[0], { itemId: riz.id, discount: null }] })
+    const sale = (await call<Sale>('POST', '/sales', payment(lines, { discount, orderId: id }))).body
+    expect(sale.total).toBe(700 - 70 + 650 - 80)
+    expect(sale.lines.reduce((sum, l) => sum + l.total, 0)).toBe(sale.total)
+    expect(sale.lines[0].discount).toBe(70)
+    const credit = await call<Sale>('POST', `/sales/${sale.id}/refund`, { requestId: randomUUID(), note: 'x', restock: true })
+    expect(credit.body.total).toBe(-sale.total)
+    const over = { ...payment([{ itemId: riz.id, qty: 1000 }]), discount: { kind: 'percent', value: 10001 } }
+    expect((await call('POST', '/sales', over)).status).toBe(400)
+  })
+
+  test('la clôture compare les espèces comptées aux ventes, une seule fois', async () => {
+    const savon = await find('Savon')
+    const sell = (more: object) => call<Sale>('POST', '/sales', payment([{ itemId: savon.id, qty: 1000 }], more))
+    const next = async () => (await call<NextClosing>('GET', '/closings/next')).body
+    await sell({ payment: 'especes', received: 500 })
+    const back = (await sell({ payment: 'especes', received: 350 })).body
+    await call('POST', `/sales/${back.id}/refund`, { requestId: randomUUID(), note: 'x', restock: true })
+    await sell({ payment: 'carte' })
+    const seen = await next()
+    expect(seen).toMatchObject({ since: null, opening: 0, cash: 350 })
+    const { cash: _cash, since: _since, ...ids } = seen
+    const body = { ...ids, opening: 1000, counted: 1300, kept: 1000, note: '' }
+    expect((await call('POST', '/closings', { ...body, kept: 1301 })).status).toBe(400)
+    await sell({ payment: 'especes', received: 350 })
+    expect((await call('POST', '/closings', body)).status).toBe(409)
+    const again = { ...body, lastSaleId: (await next()).lastSaleId }
+    expect((await call('POST', '/closings', again)).status).toBe(201)
+    expect((await call('POST', '/closings', again)).status).toBe(409)
+    expect(await next()).toMatchObject({ opening: 1000, cash: 0 })
+    const day = new Date().toLocaleDateString('sv')
+    const list = (await call<Closing[]>('GET', `/closings?from=${day}&to=${day}`)).body
+    expect(list).toMatchObject([{ opening: 1000, cash: 700, counted: 1300, kept: 1000 }])
+  })
+
+  test('avec des codes, le vendeur vend et seul le gérant annule', async () => {
+    const savon = await find('Savon')
+    const cookieOf = async (path: string, body: object, cookie = '') => {
+      const res = await fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) })
+      return { status: res.status, cookie: res.headers.get('set-cookie') ?? '' }
+    }
+    // Le premier devient gérant, même s'il demande autre chose.
+    const boss = (await cookieOf('/sellers', { name: 'Afi', code: '1234', role: 'vendeur' })).cookie
+    expect(boss).toMatch(/HttpOnly; SameSite=Strict/)
+    const as = (cookie: string) => ({ cookie: cookie.split(';')[0] })
+    expect((await call('POST', '/sellers', { name: 'Koffi', code: '12', role: 'vendeur' }, as(boss))).status).toBe(400)
+    expect((await call('POST', '/sellers', { name: 'Koffi', code: '5678', role: 'vendeur' }, as(boss))).status).toBe(201)
+    expect((await call('POST', '/sellers', { name: 'koffi', code: '5678', role: 'vendeur' }, as(boss))).status).toBe(409)
+
+    const locked = await state()
+    expect(locked).toMatchObject({ items: [], orders: [], me: null, sellers: [{ name: 'Afi', role: 'gerant' }, { name: 'Koffi', role: 'vendeur' }] })
+    expect(JSON.stringify(locked)).not.toContain('hash')
+    const body = payment([{ itemId: savon.id, qty: 1000 }])
+    expect((await call('POST', '/sales', body)).status).toBe(401)
+    expect((await call('GET', '/backup')).status).toBe(401)
+
+    const [afi, koffi] = locked.sellers
+    expect((await cookieOf('/login', { id: koffi.id, code: '1234' })).status).toBe(403)
+    const clerk = (await cookieOf('/login', { id: koffi.id, code: '5678' })).cookie
+    const sale = (await call<Sale>('POST', '/sales', body, as(clerk))).body
+    expect(sale.seller).toBe('Koffi')
+    const refund = { requestId: randomUUID(), note: 'x', restock: true }
+    for (const [method, path, data] of [
+      ['POST', `/sales/${sale.id}/refund`, refund],
+      ['PUT', '/settings', {}],
+      ['POST', '/items', {}],
+      ['PUT', `/items/${savon.id}`, {}],
+      ['DELETE', `/items/${savon.id}`, undefined],
+      ['POST', '/stock', {}],
+      ['GET', '/backup', undefined],
+      ['POST', '/sellers', {}],
+      ['PUT', `/sellers/${afi.id}/code`, {}],
+      ['DELETE', `/sellers/${afi.id}`, undefined],
+    ] as const)
+      expect((await call(method, path, data, as(clerk))).status, `${method} ${path}`).toBe(403)
+    expect((await call<Sale>('POST', `/sales/${sale.id}/refund`, refund, as(boss))).body.seller).toBe('Afi')
+
+    expect((await call('DELETE', `/sellers/${afi.id}`, undefined, as(boss))).status).toBe(409)
+    await call('PUT', `/sellers/${koffi.id}/code`, { code: '0000' }, as(boss))
+    expect((await call('GET', '/closings/next', undefined, as(clerk))).status).toBe(401)
+    for (let i = 0; i < 5; i++) await cookieOf('/login', { id: koffi.id, code: '9999' })
+    expect((await cookieOf('/login', { id: koffi.id, code: '0000' })).status).toBe(429)
+    await call('DELETE', `/sellers/${koffi.id}`, undefined, as(boss))
+    expect((await call('DELETE', `/sellers/${afi.id}`, undefined, as(boss))).status).toBe(200)
+    expect((await state()).items.length).toBeGreaterThan(0)
   })
 
   test('une facture garde le logo du jour de la vente', async () => {

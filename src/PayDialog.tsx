@@ -58,6 +58,7 @@ export function PayDialog({ settings, cart, total, onPaid, onClose }: Props) {
         payment,
         received: payment === 'especes' ? received : 0,
         lines: cart.lines,
+        discount: cart.discount,
         allowShortage,
       })
       setSale(paid)

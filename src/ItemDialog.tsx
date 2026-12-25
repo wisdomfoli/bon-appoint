@@ -57,7 +57,7 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
     try {
       if (item) await api('PUT', `/items/${item.id}`, body)
       else await api('POST', '/items', { item: body, stock })
-      await refresh('Article enregistré.')
+      await refresh(!item || item.active === active ? 'Article enregistré.' : active ? 'Article remis en vente.' : 'Article archivé.')
       onClose()
     } catch (err) {
       setError(message(err))
@@ -87,8 +87,8 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
     }
   }
 
-  return (
-    <Dialog title={item?.name ?? 'Nouvel article'} onClose={onClose}>
+  const content = (
+    <>
       <form
         className="form"
         onSubmit={(e) => {
@@ -302,6 +302,20 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
           onClose={() => setDeleting(false)}
         />
       )}
-    </Dialog>
+    </>
+  )
+
+  if (item) {
+    return <Dialog title={item.name} onClose={onClose}>{content}</Dialog>
+  }
+
+  return (
+    <main className="page narrow">
+      <div className="head">
+        <h1>Nouvel article</h1>
+        <button type="button" disabled={busy} onClick={onClose}>Annuler</button>
+      </div>
+      {content}
+    </main>
   )
 }

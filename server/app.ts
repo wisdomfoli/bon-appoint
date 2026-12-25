@@ -1,10 +1,11 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rm } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { z } from 'zod'
-import { BUSINESS_TYPES, CURRENCIES, PAYMENTS, STOCK_ACTIONS } from '../shared/types.ts'
+import { BUSINESS_TYPES, CURRENCIES, PAYMENTS, ROLES, STOCK_ACTIONS, type Seller } from '../shared/types.ts'
 import type { Db } from './db.ts'
+import * as staff from './sellers.ts'
 import * as shop from './shop.ts'
 
 const text = (max: number) => z.string().trim().max(max)
@@ -45,20 +46,26 @@ const itemBody = z.object({
   active: z.boolean(),
   recipe: z.array(z.object({ ingredientId: id, qty: soldQty })).max(50),
 })
+const amount = z.int().min(0).max(1_000_000_000_000)
+const discount = z
+  .object({ kind: z.enum(['percent', 'amount']), value: amount.min(1) })
+  .refine((d) => d.kind === 'amount' || d.value <= 10_000, 'Une remise ne dépasse pas 100 %.')
+  .nullish()
 const lines = z
-  .array(z.object({ itemId: id, qty: soldQty }))
+  .array(z.object({ itemId: id, qty: soldQty, discount }))
   .min(1, 'La commande est vide.')
   .max(200)
   .refine((l) => new Set(l.map((x) => x.itemId)).size === l.length, 'Un article apparaît deux fois.')
-const orderBody = z.object({ id: id.optional(), label: required(60, 'Donnez un nom à la commande.'), lines })
+const orderBody = z.object({ id: id.optional(), label: required(60, 'Donnez un nom à la commande.'), lines, discount })
 const payBody = z.object({
   requestId: z.uuid(),
   orderId: id.optional(),
   label: text(60),
   customer: text(200),
   payment: z.enum(PAYMENTS),
-  received: z.int().min(0).max(1_000_000_000_000),
+  received: amount,
   lines,
+  discount,
   allowShortage: z.boolean(),
 })
 const refundBody = z.object({
@@ -72,7 +79,18 @@ const stockBody = z.object({
   note: text(200),
 })
 
-// La caisse n'a pas de mot de passe : elle ne répond qu'à cette machine. Ce contrôle empêche
+const closingBody = z.object({
+  previousId: z.int().min(0),
+  lastSaleId: z.int().min(0),
+  opening: amount,
+  counted: amount,
+  kept: amount,
+  note: text(200),
+})
+const period = z.object({ from: z.iso.date(), to: z.iso.date() })
+const code = z.string().regex(/^\d{4,8}$/, 'Le code doit avoir de 4 à 8 chiffres.')
+
+// Même avec des codes vendeurs, la caisse ne répond qu'à cette machine. Ce contrôle empêche
 // un site ouvert dans le même navigateur de la piloter (CSRF, DNS rebinding).
 export const localOnly: RequestHandler = (req, res, next) => {
   const local = (host: string) => ['localhost', '127.0.0.1'].includes(host)
@@ -93,18 +111,77 @@ const onError: ErrorRequestHandler = (err, _req, res, _next) => {
 
 export function createApi(db: Db) {
   const api = express.Router()
-  api.use(localOnly, express.json({ limit: '500kb' }))
+  const sessions = staff.createSessions(db)
+  const token = (req: express.Request) => req.headers.cookie?.match(/(?:^|; )caisse=([0-9a-f]{64})/)?.[1] ?? ''
+  const signIn = (res: express.Response, value: string) =>
+    res.cookie('caisse', value, { httpOnly: true, sameSite: 'strict', path: '/api' })
+  const seller = (res: express.Response) => (res.locals.me as Seller | null)?.name ?? ''
+  const manager: RequestHandler = (_req, res, next) => {
+    if (!res.locals.sellers.length || res.locals.me?.role === 'gerant') next()
+    else res.status(403).json({ error: 'Réservé au gérant.' })
+  }
 
-  api.get('/state', (_req, res) => void res.json(shop.getState(db)))
-  api.put('/settings', (req, res) => {
+  api.use(localOnly, express.json({ limit: '500kb' }), (req, res, next) => {
+    res.locals.sellers = staff.getSellers(db)
+    res.locals.me = sessions.find(token(req))
+    next()
+  })
+
+  // Avant le code, la caisse ne montre que l'enseigne et le nom des vendeurs.
+  api.get('/state', (_req, res) => {
+    const { sellers, me } = res.locals
+    const locked = sellers.length > 0 && !me
+    res.json(locked ? { settings: shop.getSettings(db), items: [], orders: [], sellers, me } : { ...shop.getState(db), sellers, me })
+  })
+  // Une photo remplacée change de numéro : le navigateur peut garder l'ancienne sans risque.
+  api.get('/photos/:id', (req, res) =>
+    void res
+      .type('jpeg')
+      .set('Cache-Control', 'private, max-age=31536000, immutable')
+      .send(shop.getPhoto(db, id.parse(req.params.id))),
+  )
+  api.post('/login', (req, res) => {
+    const body = z.object({ id, code: z.string().max(20) }).parse(req.body)
+    signIn(res, sessions.login(body.id, body.code)).json({})
+  })
+  api.use((_req, res, next) => {
+    if (!res.locals.sellers.length || res.locals.me) next()
+    else res.status(401).json({ error: 'Entrez votre code pour continuer.' })
+  })
+  api.post('/logout', (req, res) => {
+    sessions.stop(token(req))
+    res.json({})
+  })
+
+  api.post('/sellers', manager, (req, res) => {
+    const body = z.object({ name: required(40, 'Donnez un nom.'), code, role: z.enum(ROLES) }).parse(req.body)
+    const created = staff.addSeller(db, body.name, body.code, body.role)
+    // Le premier gérant vient de se créer lui-même : il garde la main.
+    if (!res.locals.sellers.length) signIn(res, sessions.start(created))
+    res.status(201).json({})
+  })
+  api.put('/sellers/:id/code', manager, (req, res) => {
+    const target = id.parse(req.params.id)
+    staff.changeCode(db, target, z.object({ code }).parse(req.body).code)
+    if (target !== res.locals.me?.id) sessions.stopAll(target)
+    res.json({})
+  })
+  api.delete('/sellers/:id', manager, (req, res) => {
+    const target = id.parse(req.params.id)
+    staff.removeSeller(db, target)
+    sessions.stopAll(target)
+    res.json({})
+  })
+
+  api.put('/settings', manager, (req, res) => {
     const { settings, examples } = z.object({ settings: settingsBody, examples: z.boolean() }).parse(req.body)
     res.json(shop.saveSettings(db, settings, examples))
   })
 
   // Une copie faite par SQLite reste cohérente même si une vente arrive en même temps.
-  api.get('/backup', (_req, res, next) => {
+  api.get('/backup', manager, (_req, res, next) => {
     const dir = mkdtempSync(join(tmpdir(), 'caisse-'))
-    const clean = () => rmSync(dir, { recursive: true, force: true })
+    const clean = () => rm(dir, { recursive: true, force: true, maxRetries: 3 }, () => {})
     try {
       const file = join(dir, 'caisse.db')
       db.prepare('VACUUM INTO ?').run(file)
@@ -118,27 +195,20 @@ export function createApi(db: Db) {
     }
   })
 
-  api.post('/items', (req, res) => {
+  api.post('/items', manager, (req, res) => {
     const { item, stock } = z.object({ item: itemBody, stock: stockQty }).parse(req.body)
     res.status(201).json({ id: shop.createItem(db, item, stock) })
   })
-  api.put('/items/:id', (req, res) => {
+  api.put('/items/:id', manager, (req, res) => {
     shop.updateItem(db, id.parse(req.params.id), itemBody.parse(req.body))
     res.json({})
   })
-  api.delete('/items/:id', (req, res) => {
+  api.delete('/items/:id', manager, (req, res) => {
     shop.deleteItem(db, id.parse(req.params.id))
     res.json({})
   })
-  // Une photo remplacée change de numéro : le navigateur peut garder l'ancienne sans risque.
-  api.get('/photos/:id', (req, res) =>
-    void res
-      .type('jpeg')
-      .set('Cache-Control', 'private, max-age=31536000, immutable')
-      .send(shop.getPhoto(db, id.parse(req.params.id))),
-  )
   api.get('/items/:id/moves', (req, res) => void res.json(shop.getMoves(db, id.parse(req.params.id))))
-  api.post('/stock', (req, res) => {
+  api.post('/stock', manager, (req, res) => {
     const body = stockBody.parse(req.body)
     shop.changeStock(db, body.action, body.lines, body.note)
     res.json({})
@@ -150,11 +220,24 @@ export function createApi(db: Db) {
     res.json({})
   })
 
-  api.get('/sales', (req, res) => void res.json(shop.getSales(db, z.iso.date().parse(req.query.day))))
-  api.post('/sales', (req, res) => void res.json(shop.pay(db, payBody.parse(req.body))))
-  api.post('/sales/:id/refund', (req, res) =>
-    void res.json(shop.refund(db, id.parse(req.params.id), refundBody.parse(req.body))),
+  api.get('/sales', (req, res) => {
+    const { from, to } = period.parse(req.query)
+    res.json(shop.getSales(db, from, to))
+  })
+  api.post('/sales', (req, res) => void res.json(shop.pay(db, payBody.parse(req.body), seller(res))))
+  api.post('/sales/:id/refund', manager, (req, res) =>
+    void res.json(shop.refund(db, id.parse(req.params.id), refundBody.parse(req.body), seller(res))),
   )
+
+  api.get('/closings', (req, res) => {
+    const { from, to } = period.parse(req.query)
+    res.json(shop.getClosings(db, from, to))
+  })
+  api.get('/closings/next', (_req, res) => void res.json(shop.nextClosing(db)))
+  api.post('/closings', (req, res) => {
+    shop.closeTill(db, closingBody.parse(req.body), seller(res))
+    res.status(201).json({})
+  })
 
   api.use((_req, res) => void res.status(404).json({ error: 'Adresse inconnue.' }))
   api.use(onError)

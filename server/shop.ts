@@ -1,8 +1,12 @@
-import { lineTotal } from '../shared/money.ts'
+import { priceOrder } from '../shared/money.ts'
 import type {
+  CartLine,
+  Closing,
+  Discount,
   Item,
   ItemInput,
   LineInput,
+  NextClosing,
   OpenOrder,
   Payment,
   Sale,
@@ -55,23 +59,31 @@ export function getItems(db: Db): Item[] {
   }))
 }
 
-export function getState(db: Db): State {
-  const lines = all<LineInput & { orderId: number }>(db, 'SELECT * FROM order_lines ORDER BY rowid')
-  const orders = all<Omit<OpenOrder, 'lines'>>(db, 'SELECT * FROM orders ORDER BY id').map((o) => ({
+// Une remise est rangée en JSON, une colonne vide veut dire « aucune ».
+const packDiscount = (d?: Discount | null) => (d ? JSON.stringify(d) : '')
+const readDiscount = (text: string): Discount | null => (text ? JSON.parse(text) : null)
+
+export function getState(db: Db): Omit<State, 'sellers' | 'me'> {
+  const lines = all<LineInput & { orderId: number; discount: string }>(db, 'SELECT * FROM order_lines ORDER BY rowid')
+  type Row = Omit<OpenOrder, 'lines' | 'discount'> & { discount: string }
+  const orders = all<Row>(db, 'SELECT * FROM orders ORDER BY id').map((o) => ({
     ...o,
-    lines: lines.filter((l) => l.orderId === o.id).map(({ itemId, qty }) => ({ itemId, qty })),
+    discount: readDiscount(o.discount),
+    lines: lines
+      .filter((l) => l.orderId === o.id)
+      .map(({ itemId, qty, discount }) => ({ itemId, qty, discount: readDiscount(discount) })),
   }))
   return { settings: getSettings(db), items: getItems(db), orders }
 }
 
 const SALE = `SELECT s.id, s.kind, s.number, s.label, s.customer, s.payment, s.received, s.total, s.paidAt, s.note,
-  s.issuer, o.number AS refundOf, r.number AS refundedBy
+  s.seller, s.issuer, o.number AS refundOf, r.number AS refundedBy
   FROM sales s LEFT JOIN sales o ON o.id = s.refundOf LEFT JOIN sales r ON r.refundOf = s.id`
 
 function toSale(db: Db, row: Omit<Sale, 'issuer' | 'lines'> & { issuer: string }): Sale {
   const lines = all<SaleLine>(
     db,
-    'SELECT name, unit, qty, price, tax, total FROM sale_lines WHERE saleId = ? ORDER BY id',
+    'SELECT name, unit, qty, price, tax, discount, share, total FROM sale_lines WHERE saleId = ? ORDER BY id',
     row.id,
   )
   return { ...row, issuer: { logo: '', ...JSON.parse(row.issuer) }, lines }
@@ -83,11 +95,13 @@ export function getSale(db: Db, id: number): Sale {
   return toSale(db, row)
 }
 
-export function getSales(db: Db, day: string): Sale[] {
+/** Ventes du premier au dernier jour, compris. */
+export function getSales(db: Db, from: string, to: string): Sale[] {
   return all<Parameters<typeof toSale>[1]>(
     db,
-    `${SALE} WHERE date(s.paidAt, 'localtime') = ? ORDER BY s.id DESC`,
-    day,
+    `${SALE} WHERE date(s.paidAt, 'localtime') BETWEEN ? AND ? ORDER BY s.id DESC`,
+    from,
+    to,
   ).map((r) => toSale(db, r))
 }
 
@@ -238,28 +252,35 @@ export function changeStock(db: Db, action: StockAction, lines: LineInput[], not
 
 // --- Commandes et ventes ---
 
-function soldItems(db: Db, lines: LineInput[]) {
+function soldItems(db: Db, lines: CartLine[]) {
   const items = new Map(getItems(db).map((i) => [i.id, i]))
-  return lines.map(({ itemId, qty }) => {
+  return lines.map(({ itemId, qty, discount }) => {
     const item = items.get(itemId)
     if (!item?.active || !item.sellable)
       throw new ShopError(409, `${item ? `« ${item.name} »` : 'Un article'} n'est plus en vente. Retirez-le de la commande.`)
-    return { item, qty }
+    return { item, qty, discount }
   })
 }
 
-export function saveOrder(db: Db, order: { id?: number; label: string; lines: LineInput[] }): number {
+export function saveOrder(db: Db, order: Omit<OpenOrder, 'id' | 'createdAt'> & { id?: number }): number {
   return transaction(db, () => {
     soldItems(db, order.lines)
     let id = order.id
+    const discount = packDiscount(order.discount)
     if (id) {
-      const { changes } = db.prepare('UPDATE orders SET label = ? WHERE id = ?').run(order.label, id)
+      const { changes } = db.prepare('UPDATE orders SET label = ?, discount = ? WHERE id = ?').run(order.label, discount, id)
       if (!changes) throw new ShopError(409, 'Cette commande a déjà été encaissée ou supprimée.')
       db.prepare('DELETE FROM order_lines WHERE orderId = ?').run(id)
     } else {
-      id = Number(db.prepare('INSERT INTO orders (label, createdAt) VALUES (?, ?)').run(order.label, now()).lastInsertRowid)
+      id = Number(
+        db.prepare('INSERT INTO orders (label, createdAt, discount) VALUES (?, ?, ?)').run(order.label, now(), discount)
+          .lastInsertRowid,
+      )
     }
-    for (const l of order.lines) db.prepare('INSERT INTO order_lines VALUES (?, ?, ?)').run(id, l.itemId, l.qty)
+    for (const l of order.lines)
+      db.prepare('INSERT INTO order_lines (orderId, itemId, qty, discount) VALUES (?, ?, ?, ?)').run(
+        id, l.itemId, l.qty, packDiscount(l.discount),
+      )
     return id
   })
 }
@@ -287,18 +308,20 @@ function insertSale(
 ): number {
   const { lastInsertRowid } = db
     .prepare(
-      `INSERT INTO sales (requestId, kind, number, label, customer, payment, received, total, paidAt, note, issuer, refundOf)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO sales (requestId, kind, number, label, customer, payment, received, total, paidAt, note, issuer, refundOf, seller)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       requestId, s.kind, nextNumber(db, s.kind), s.label, s.customer, s.payment, s.received, s.total, now(), s.note,
-      JSON.stringify(s.issuer), refundOf,
+      JSON.stringify(s.issuer), refundOf, s.seller,
     )
   const id = Number(lastInsertRowid)
   for (const l of s.lines)
-    db.prepare('INSERT INTO sale_lines (saleId, name, unit, qty, price, tax, total) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
-      id, l.name, l.unit, l.qty, l.price, l.tax, l.total,
-    )
+    db
+      .prepare(
+        'INSERT INTO sale_lines (saleId, name, unit, qty, price, tax, discount, share, total) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      )
+      .run(id, l.name, l.unit, l.qty, l.price, l.tax, l.discount, l.share, l.total)
   return id
 }
 
@@ -309,12 +332,13 @@ export type PayInput = {
   customer: string
   payment: Payment
   received: number
-  lines: LineInput[]
+  lines: CartLine[]
+  discount?: Discount | null
   allowShortage: boolean
 }
 
 /** Facture, sortie de stock et fermeture de la commande : tout passe, ou rien. */
-export function pay(db: Db, input: PayInput): Sale {
+export function pay(db: Db, input: PayInput, seller = ''): Sale {
   const id = transaction(db, () => {
     const done = one<{ id: number }>(db, 'SELECT id FROM sales WHERE requestId = ?', input.requestId)
     if (done) return done.id
@@ -322,10 +346,11 @@ export function pay(db: Db, input: PayInput): Sale {
     const issuer = getSettings(db)
     if (!issuer) throw new ShopError(409, 'Configurez votre commerce avant de vendre.')
     const sold = soldItems(db, input.lines)
-    const lines = sold.map(({ item, qty }) => ({
-      name: item.name, unit: item.unit, qty, price: item.price, tax: item.tax, total: lineTotal(item.price, qty),
+    const priced = priceOrder(sold.map(({ item, qty, discount }) => ({ price: item.price, qty, discount })), input.discount)
+    const lines = sold.map(({ item, qty }, i) => ({
+      name: item.name, unit: item.unit, qty, price: item.price, tax: item.tax, ...priced.lines[i],
     }))
-    const total = lines.reduce((sum, l) => sum + l.total, 0)
+    const { total } = priced
     if (input.payment === 'especes' && input.received < total)
       throw new ShopError(400, 'Le montant reçu est inférieur au total.')
 
@@ -348,7 +373,7 @@ export function pay(db: Db, input: PayInput): Sale {
       input.requestId,
       {
         kind: 'facture', label: input.label, customer: input.customer, payment: input.payment,
-        received: input.payment === 'especes' ? input.received : total, total, note: '', issuer, lines,
+        received: input.payment === 'especes' ? input.received : total, total, note: '', seller, issuer, lines,
       },
       null,
     )
@@ -361,7 +386,7 @@ export function pay(db: Db, input: PayInput): Sale {
 }
 
 /** Une facture émise ne s'efface pas : l'annulation crée un avoir numéroté. */
-export function refund(db: Db, saleId: number, input: { requestId: string; note: string; restock: boolean }): Sale {
+export function refund(db: Db, saleId: number, input: { requestId: string; note: string; restock: boolean }, seller = ''): Sale {
   const id = transaction(db, () => {
     const done = one<{ id: number }>(db, 'SELECT id FROM sales WHERE requestId = ?', input.requestId)
     if (done) return done.id
@@ -372,8 +397,8 @@ export function refund(db: Db, saleId: number, input: { requestId: string; note:
       db,
       input.requestId,
       {
-        ...sale, kind: 'avoir', received: -sale.total, total: -sale.total, note: input.note,
-        lines: sale.lines.map((l) => ({ ...l, qty: -l.qty, total: -l.total })),
+        ...sale, kind: 'avoir', received: -sale.total, total: -sale.total, note: input.note, seller,
+        lines: sale.lines.map((l) => ({ ...l, qty: -l.qty, discount: -l.discount, share: -l.share, total: -l.total })),
       },
       saleId,
     )
@@ -384,3 +409,45 @@ export function refund(db: Db, saleId: number, input: { requestId: string; note:
   })
   return getSale(db, id)
 }
+
+// --- Clôture de caisse ---
+
+/** Espèces attendues depuis la dernière clôture. Un remboursement en espèces compte en moins. */
+export function nextClosing(db: Db): NextClosing {
+  const previous = one<{ id: number; closedAt: string; lastSaleId: number; kept: number }>(
+    db,
+    'SELECT id, closedAt, lastSaleId, kept FROM closings ORDER BY id DESC LIMIT 1',
+  )
+  const { lastSaleId, cash } = one<{ lastSaleId: number; cash: number }>(
+    db,
+    `SELECT coalesce(max(id), ?) AS lastSaleId, coalesce(sum(total) FILTER (WHERE payment = 'especes'), 0) AS cash
+     FROM sales WHERE id > ?`,
+    previous?.lastSaleId ?? 0,
+    previous?.lastSaleId ?? 0,
+  )!
+  return { previousId: previous?.id ?? 0, since: previous?.closedAt ?? null, lastSaleId, opening: previous?.kept ?? 0, cash }
+}
+
+export type ClosingInput = Pick<Closing, 'opening' | 'counted' | 'kept' | 'note'> & Pick<NextClosing, 'previousId' | 'lastSaleId'>
+
+export function closeTill(db: Db, input: ClosingInput, seller = '') {
+  transaction(db, () => {
+    const next = nextClosing(db)
+    // Une vente ou une clôture faite entre-temps fausserait l'écart affiché.
+    if (next.previousId !== input.previousId || next.lastSaleId !== input.lastSaleId)
+      throw new ShopError(409, 'La caisse a changé pendant le comptage. Fermez cette fenêtre et recommencez.')
+    if (input.kept > input.counted) throw new ShopError(400, 'Vous ne pouvez pas laisser plus que ce que vous avez compté.')
+    db.prepare(
+      `INSERT INTO closings (closedAt, lastSaleId, opening, cash, counted, kept, note, seller) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(now(), next.lastSaleId, input.opening, next.cash, input.counted, input.kept, input.note, seller)
+  })
+}
+
+export const getClosings = (db: Db, from: string, to: string) =>
+  all<Closing>(
+    db,
+    `SELECT id, closedAt, opening, cash, counted, kept, note, seller FROM closings
+     WHERE date(closedAt, 'localtime') BETWEEN ? AND ? ORDER BY id DESC`,
+    from,
+    to,
+  )

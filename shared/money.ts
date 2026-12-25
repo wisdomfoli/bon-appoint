@@ -1,4 +1,35 @@
+import type { Discount } from './types.ts'
+
 export const lineTotal = (price: number, qty: number) => Math.round((price * qty) / 1000)
+
+const discountOn = (amount: number, d?: Discount | null) =>
+  !d ? 0 : Math.min(amount, d.kind === 'amount' ? d.value : Math.round(amount * (d.value / 10000)))
+
+/**
+ * Montants d'une commande. Une remise sur le total est répartie entre les lignes (`share`)
+ * pour que la taxe de chaque taux porte sur ce qui est vraiment payé.
+ */
+export function priceOrder(lines: { price: number; qty: number; discount?: Discount | null }[], discount?: Discount | null) {
+  const priced = lines.map((l) => {
+    const gross = lineTotal(l.price, l.qty)
+    const off = discountOn(gross, l.discount)
+    return { discount: off, net: gross - off }
+  })
+  const subtotal = priced.reduce((sum, l) => sum + l.net, 0)
+  const off = discountOn(subtotal, discount)
+  let before = 0
+  const upTo = (amount: number) => (subtotal ? Math.round((off / subtotal) * amount) : 0)
+  return {
+    subtotal,
+    discount: off,
+    total: subtotal - off,
+    lines: priced.map((l) => {
+      const share = upTo(before + l.net) - upTo(before)
+      before += l.net
+      return { discount: l.discount, share, total: l.net - share }
+    }),
+  }
+}
 
 /** Taxe contenue dans des montants TTC, regroupée par taux. */
 export function taxBreakdown(lines: { tax: number; total: number }[]) {

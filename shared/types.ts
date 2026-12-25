@@ -49,10 +49,28 @@ export type ItemInput = {
 export type Item = ItemInput & { id: number; stock: number; sold: boolean }
 
 export type LineInput = { itemId: number; qty: number }
-export type OpenOrder = { id: number; label: string; createdAt: string; lines: LineInput[] }
-export type State = { settings: Settings | null; items: Item[]; orders: OpenOrder[] }
+/** `value` : centièmes de pour cent, ou plus petite unité de la devise. */
+export type Discount = { kind: 'percent' | 'amount'; value: number }
+export type CartLine = LineInput & { discount?: Discount | null }
+export type OpenOrder = { id: number; label: string; createdAt: string; lines: CartLine[]; discount?: Discount | null }
 
-export type SaleLine = { name: string; unit: string; qty: number; price: number; tax: number; total: number }
+export const ROLES = ['vendeur', 'gerant'] as const
+export type Role = (typeof ROLES)[number]
+export type Seller = { id: number; name: string; role: Role }
+/** Sans vendeur enregistré, la caisse est ouverte à tous. Avec, `me` est vide tant que personne n'a donné son code. */
+export type State = { settings: Settings | null; items: Item[]; orders: OpenOrder[]; sellers: Seller[]; me: Seller | null }
+
+/** `total` est le montant payé : prix × quantité, moins la remise de la ligne et sa part de la remise sur le total. */
+export type SaleLine = {
+  name: string
+  unit: string
+  qty: number
+  price: number
+  tax: number
+  discount: number
+  share: number
+  total: number
+}
 
 export type Sale = {
   id: number
@@ -65,6 +83,7 @@ export type Sale = {
   total: number
   paidAt: string
   note: string
+  seller: string
   issuer: Settings
   refundOf: string | null
   refundedBy: string | null
@@ -79,6 +98,19 @@ export type StockMove = {
   note: string
   saleNumber: string | null
   createdAt: string
+}
+
+/** Ce que la caisse attend depuis la dernière clôture. */
+export type NextClosing = { previousId: number; since: string | null; lastSaleId: number; opening: number; cash: number }
+export type Closing = {
+  id: number
+  closedAt: string
+  opening: number
+  cash: number
+  counted: number
+  kept: number
+  note: string
+  seller: string
 }
 
 export type Shortage = { name: string; unit: string; stock: number; needed: number }

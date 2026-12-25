@@ -1,14 +1,15 @@
 import {
-  BasketIcon, ClockIcon, MagnifyingGlassIcon, MinusIcon, PlusIcon, TrashIcon,
+  BasketIcon, ClockIcon, LockSimpleIcon, MagnifyingGlassIcon, MinusIcon, PercentIcon, PlusIcon, TrashIcon,
 } from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
-import { lineTotal } from '../shared/money.ts'
-import type { Item, OpenOrder, Settings } from '../shared/types.ts'
+import { priceOrder } from '../shared/money.ts'
+import type { CartLine, Discount, Item, OpenOrder, Seller, Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { EMPTY_CART, type Cart } from './App.tsx'
 import { BusyButton } from './BusyButton.tsx'
-import { available, money, parse, qty, qtyUnit, WORDS } from './format.ts'
+import { available, discountText, money, parse, qty, qtyUnit, WORDS } from './format.ts'
 import { ConfirmDialog, type Question } from './Dialog.tsx'
+import { DiscountDialog } from './DiscountDialog.tsx'
 import { ItemDialog } from './ItemDialog.tsx'
 import { PayDialog } from './PayDialog.tsx'
 import { Thumb } from './Thumb.tsx'
@@ -20,13 +21,17 @@ type Props = {
   cart: Cart
   setCart: (cart: Cart) => void
   refresh: (done?: string) => Promise<void>
+  me: Seller | null
+  isManager: boolean
 }
 
-export function Till({ settings, items, orders, cart, setCart, refresh }: Props) {
+export function Till({ settings, items, orders, cart, setCart, refresh, me, isManager }: Props) {
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const [paying, setPaying] = useState(false)
   const [creating, setCreating] = useState(false)
+  // Numéro de l'article dont on change la remise, ou 'total'.
+  const [discounting, setDiscounting] = useState<number | 'total' | null>(null)
   const [question, setQuestion] = useState<Question | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -40,16 +45,18 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
   const shown = sellable.filter(
     (i) => (!category || i.category === category) && (!term || i.barcode === search.trim() || i.name.toLocaleLowerCase('fr').includes(term)),
   )
-  const sum = (lines: Cart['lines']) => lines.reduce((t, l) => t + lineTotal(byId.get(l.itemId)?.price ?? 0, l.qty), 0)
-  const total = sum(cart.lines)
+  const price = ({ lines, discount }: { lines: CartLine[]; discount?: Discount | null }) =>
+    priceOrder(lines.map((l) => ({ ...l, price: byId.get(l.itemId)?.price ?? 0 })), discount)
+  const priced = price(cart)
+  const { total } = priced
   const fmt = (amount: number) => money(amount, settings.currency)
 
   function setQty(itemId: number, value: number) {
     const exists = cart.lines.some((l) => l.itemId === itemId)
     const lines = exists
-      ? cart.lines.map((l) => (l.itemId === itemId ? { itemId, qty: value } : l)).filter((l) => l.qty > 0)
+      ? cart.lines.map((l) => (l.itemId === itemId ? { ...l, qty: value } : l)).filter((l) => l.qty > 0)
       : [...cart.lines, { itemId, qty: value }]
-    setCart({ ...cart, lines, dirty: true })
+    setCart({ ...cart, lines, discount: lines.length ? cart.discount : null, dirty: true })
   }
   const add = (item: Item) => {
     setError('')
@@ -75,7 +82,7 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
       setBusy(false)
     }
   }
-  const save = () => api('POST', '/orders', { id: cart.orderId, label: cart.label, lines: cart.lines })
+  const save = () => api('POST', '/orders', { id: cart.orderId, label: cart.label, lines: cart.lines, discount: cart.discount })
 
   const hold = () =>
     run(async () => {
@@ -87,9 +94,13 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
   /** Passe à une autre commande sans perdre celle en cours. */
   const switchTo = (next: Cart, abandon = false) =>
     run(async () => {
+      let done: string | undefined
       if (cart.dirty && cart.lines.length) {
-        if (cart.orderId) await save()
-        else if (!abandon)
+        if (cart.orderId) {
+          await save()
+          done = 'Commande gardée.'
+        } else if (abandon) done = 'Commande abandonnée.'
+        else
           return setQuestion({
             title: 'Abandonner la commande en cours ?',
             text: "Elle n'est pas enregistrée : ses articles seront retirés.",
@@ -98,7 +109,7 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
           })
       }
       setCart(next)
-      await refresh()
+      await refresh(done)
     })
 
   const drop = () =>
@@ -118,7 +129,10 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
       title: 'Vider la commande ?',
       text: 'Ses articles seront retirés.',
       action: 'Vider',
-      onConfirm: () => setCart(EMPTY_CART),
+      onConfirm: () => {
+        setCart(EMPTY_CART)
+        void refresh('Commande vidée.')
+      },
     })
 
   return (
@@ -128,6 +142,16 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
           <div>
             <h1>{settings.name}</h1>
             <p>{new Date().toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+            {me && (
+              <button
+                className="quiet who"
+                aria-label={`${me.name} : verrouiller la caisse`}
+                disabled={busy}
+                onClick={() => run(async () => { await api('POST', '/logout'); await refresh() })}
+              >
+                <LockSimpleIcon aria-hidden /> {me.name}
+              </button>
+            )}
           </div>
           <form
             className="search"
@@ -156,10 +180,10 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
                 key={o.id}
                 aria-pressed={cart.orderId === o.id}
                 disabled={busy}
-                onClick={() => cart.orderId !== o.id && switchTo({ orderId: o.id, label: o.label, lines: o.lines, dirty: false })}
+                onClick={() => cart.orderId !== o.id && switchTo({ orderId: o.id, label: o.label, lines: o.lines, discount: o.discount, dirty: false })}
               >
                 <span>
-                  {o.label} <b>{fmt(sum(o.lines))}</b>
+                  {o.label} <b>{fmt(price(o).total)}</b>
                 </span>
               </button>
             ))}
@@ -198,10 +222,16 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
         {!sellable.length && (
           <div className="first">
             <h2>Rien à vendre pour l'instant</h2>
-            <p>Ajoutez un premier article avec son nom, son prix et une photo si vous en avez une.</p>
-            <button className="primary" onClick={() => setCreating(true)}>
-              <PlusIcon weight="bold" aria-hidden /> Créer un article
-            </button>
+            {isManager ? (
+              <>
+                <p>Ajoutez un premier article avec son nom, son prix et une photo si vous en avez une.</p>
+                <button className="primary" onClick={() => setCreating(true)}>
+                  <PlusIcon weight="bold" aria-hidden /> Créer un article
+                </button>
+              </>
+            ) : (
+              <p>Le gérant doit d'abord ajouter des articles.</p>
+            )}
           </div>
         )}
       </section>
@@ -237,7 +267,7 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
         </label>
         {cart.lines.length ? (
           <ul>
-            {cart.lines.map((l) => {
+            {cart.lines.map((l, index) => {
               const item = byId.get(l.itemId)
               const name = item?.name ?? 'Article supprimé'
               return (
@@ -264,8 +294,16 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
                       <PlusIcon weight="bold" aria-hidden />
                     </button>
                     {item && item.unit !== 'pièce' && <small>{item.unit}</small>}
+                    <button
+                      className={l.discount ? 'off on' : 'off'}
+                      aria-label={`Remise sur ${name}`}
+                      title="Remise"
+                      onClick={() => setDiscounting(l.itemId)}
+                    >
+                      {l.discount ? `−${discountText(l.discount, settings.currency)}` : <PercentIcon aria-hidden />}
+                    </button>
                   </div>
-                  <b>{fmt(lineTotal(item?.price ?? 0, l.qty))}</b>
+                  <b>{fmt(priced.lines[index].total + priced.lines[index].share)}</b>
                 </li>
               )
             })}
@@ -279,6 +317,19 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
         <p className="error" role="alert">
           {error}
         </p>
+        {cart.lines.length > 0 && (
+          <button className="quiet reduce" onClick={() => setDiscounting('total')}>
+            <PercentIcon aria-hidden />
+            {cart.discount ? (
+              <>
+                Remise {cart.discount.kind === 'percent' && discountText(cart.discount, settings.currency)}{' '}
+                <b>{fmt(-priced.discount)}</b>
+              </>
+            ) : (
+              'Remise sur le total'
+            )}
+          </button>
+        )}
         <p className="total">
           Total <b>{fmt(total)}</b>
         </p>
@@ -296,13 +347,34 @@ export function Till({ settings, items, orders, cart, setCart, refresh }: Props)
         </a>
       )}
       {question && <ConfirmDialog {...question} onClose={() => setQuestion(null)} />}
+      {discounting && (
+        <DiscountDialog
+          title={discounting === 'total' ? 'Remise sur le total' : `Remise sur ${byId.get(discounting)?.name ?? 'cet article'}`}
+          currency={settings.currency}
+          amount={
+            discounting === 'total'
+              ? priced.subtotal
+              : price({ lines: cart.lines.filter((l) => l.itemId === discounting).map((l) => ({ ...l, discount: null })) }).total
+          }
+          current={discounting === 'total' ? cart.discount : cart.lines.find((l) => l.itemId === discounting)?.discount}
+          onSave={(discount) => {
+            setCart(
+              discounting === 'total'
+                ? { ...cart, discount, dirty: true }
+                : { ...cart, lines: cart.lines.map((l) => (l.itemId === discounting ? { ...l, discount } : l)), dirty: true },
+            )
+            void refresh(discount ? 'Remise appliquée.' : 'Remise retirée.')
+          }}
+          onClose={() => setDiscounting(null)}
+        />
+      )}
       {creating && <ItemDialog {...{ settings, items, refresh }} item={null} onClose={() => setCreating(false)} />}
       {paying && (
         <PayDialog
           {...{ settings, cart, total }}
           onPaid={async () => {
             setCart(EMPTY_CART)
-            await refresh()
+            await refresh('Vente enregistrée.')
           }}
           onClose={() => {
             setPaying(false)

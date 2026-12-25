@@ -12,6 +12,8 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   }).catch(() => null)
   const data = await res?.json().catch(() => null)
   if (res?.ok && data) return data as T
+  // Session finie (caisse redémarrée, code changé) : l'application affiche l'écran du code.
+  if (res?.status === 401) window.dispatchEvent(new Event('caisse-verrouillee'))
   const err = new ApiError(data?.error ?? 'La caisse ne répond pas. Vérifiez que le programme est lancé, puis réessayez.')
   err.shortages = data?.shortages
   throw err

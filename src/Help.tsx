@@ -33,6 +33,12 @@ export function Help({ type, onClose }: { type: BusinessType; onClose: () => voi
       </p>,
     ],
     [
+      'Faire une remise',
+      <p>
+        Dans la commande, touchez le symbole % à côté d'un article, ou « Remise sur le total ». Donnez un pourcentage ou un montant.
+      </p>,
+    ],
+    [
       'Ajouter un article',
       <>
         <p>Dans Stock, touchez « Nouvel article ». Donnez un nom, une catégorie, un prix et une photo si vous en avez une.</p>
@@ -61,6 +67,25 @@ export function Help({ type, onClose }: { type: BusinessType; onClose: () => voi
       <p>
         Dans Ventes, choisissez le jour, touchez le numéro de la facture, puis « Annuler cette facture ». Elle reste dans
         l'historique et un avoir du même montant est créé.
+      </p>,
+    ],
+    [
+      'Faire les comptes',
+      <>
+        <p>
+          Dans Ventes, choisissez le jour, la semaine ou le mois pour voir les totaux et les articles les plus vendus. « Exporter
+          pour Excel » donne un fichier pour votre comptable.
+        </p>
+        <p>
+          En fin de journée, touchez « Clôturer la caisse » et comptez les espèces. La caisse calcule l'écart avec les ventes.
+        </p>
+      </>,
+    ],
+    [
+      'Donner un code à chaque vendeur',
+      <p>
+        Dans Réglages, ajoutez-vous d'abord : vous devenez gérant. Ajoutez ensuite vos vendeurs. Pour changer de personne, touchez le
+        nom affiché en haut de la caisse.
       </p>,
     ],
     [

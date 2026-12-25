@@ -1,0 +1,69 @@
+import { useState } from 'react'
+import type { Seller, Settings } from '../shared/types.ts'
+import { api, message } from './api.ts'
+import { BusyButton } from './BusyButton.tsx'
+import { imageUrl } from './images.ts'
+
+/** Écran affiché tant qu'aucun vendeur n'a donné son code. La commande en cours reste en attente derrière. */
+export function Lock({ settings, sellers, onOpen }: { settings: Settings; sellers: Seller[]; onOpen: () => Promise<void> }) {
+  const [id, setId] = useState(sellers.length === 1 ? sellers[0].id : 0)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function open() {
+    setBusy(true)
+    setError('')
+    try {
+      await api('POST', '/login', { id, code })
+      await onOpen()
+    } catch (err) {
+      setCode('')
+      setError(message(err))
+      setBusy(false)
+    }
+  }
+  return (
+    <main className="lock">
+      {settings.logo && <img src={imageUrl({ image: settings.logo, name: '' })} alt="" />}
+      <h1>{settings.name}</h1>
+      <form
+        className="form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void open()
+        }}
+      >
+        <fieldset className="choices two">
+          <legend>Qui est à la caisse ?</legend>
+          {sellers.map((s) => (
+            <label key={s.id}>
+              <input type="radio" name="seller" required checked={id === s.id} onChange={() => setId(s.id)} />
+              {s.name}
+            </label>
+          ))}
+        </fieldset>
+        <label>
+          Code
+          <input
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            required
+            maxLength={8}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+        </label>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <BusyButton className="primary" busy={busy}>
+          Ouvrir la caisse
+        </BusyButton>
+      </form>
+    </main>
+  )
+}

@@ -12,7 +12,8 @@ export default defineConfig({
   // Chrome est déjà sur les machines GitHub : rien à télécharger.
   use: { baseURL: `http://localhost:${port}`, channel: 'chrome', locale: 'fr-FR', actionTimeout: 10_000 },
   webServer: {
-    command: `rm -rf ${data} && npm start`,
+    // Écrit pour marcher aussi dans l'invite de commandes Windows.
+    command: `node -e "fs.rmSync('${data}', { recursive: true, force: true })" && npm start`,
     url: `http://localhost:${port}/api/state`,
     env: { PORT: port, CAISSE_DATA: data },
   },

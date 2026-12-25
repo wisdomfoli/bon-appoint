@@ -13,6 +13,10 @@ export function Stock({ settings, items, refresh }: { settings: Settings; items:
   const [editing, setEditing] = useState<Item | 'new' | null>(null)
   const [action, setAction] = useState<StockAction | null>(null)
 
+  if (editing === 'new') {
+    return <ItemDialog {...{ settings, items, refresh }} item={null} onClose={() => setEditing(null)} />
+  }
+
   const low = items.filter(isLow)
   const archived = items.filter((i) => !i.active)
   const filter = chosen === 'archives' && !archived.length ? 'actifs' : chosen
@@ -87,7 +91,7 @@ export function Stock({ settings, items, refresh }: { settings: Settings; items:
         </p>
       )}
       {editing && (
-        <ItemDialog {...{ settings, items, refresh }} item={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />
+        <ItemDialog {...{ settings, items, refresh }} item={editing} onClose={() => setEditing(null)} />
       )}
       {action && <StockDialog {...{ action, items, refresh }} onClose={() => setAction(null)} />}
     </main>

@@ -1,0 +1,2 @@
+#!/bin/sh
+npm run --silent lint && npm run --silent typecheck

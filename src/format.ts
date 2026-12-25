@@ -1,4 +1,4 @@
-import type { BusinessType, Currency, Item, Payment } from '../shared/types.ts'
+import type { BusinessType, Currency, Discount, Item, Payment } from '../shared/types.ts'
 
 const decimals = (currency: Currency) =>
   new Intl.NumberFormat('fr', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
@@ -23,7 +23,24 @@ export function parse(text: FormDataEntryValue | null, factor: number): number |
 export const input = (value: number, factor: number) => String(value / factor).replace('.', ',')
 
 export const dateTime = (iso: string) => new Date(iso).toLocaleString('fr', { dateStyle: 'short', timeStyle: 'short' })
+export const dayTime = (iso: string) =>
+  new Date(iso).toLocaleString('fr', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 export const time = (iso: string) => new Date(iso).toLocaleTimeString('fr', { timeStyle: 'short' })
+
+export const discountText = (d: Discount, currency: Currency) => (d.kind === 'percent' ? percent(d.value) : money(d.value, currency))
+/** Écart entre les espèces comptées et attendues. */
+export const gap = (amount: number) => (amount < 0 ? 'Il manque' : amount > 0 ? 'En trop' : 'Compte juste')
+
+export const isoDay = (date: Date) => date.toLocaleDateString('sv')
+export const PERIODS = { jour: 'Jour', semaine: 'Semaine', mois: 'Mois' }
+/** Premier et dernier jour de la période qui contient ce jour. */
+export function periodOf(period: keyof typeof PERIODS, day: string): { from: string; to: string } {
+  const [y, m, d] = day.split('-').map(Number)
+  if (period === 'jour') return { from: day, to: day }
+  if (period === 'mois') return { from: isoDay(new Date(y, m - 1, 1)), to: isoDay(new Date(y, m, 0)) }
+  const monday = d - ((new Date(y, m - 1, d).getDay() + 6) % 7)
+  return { from: isoDay(new Date(y, m - 1, monday)), to: isoDay(new Date(y, m - 1, monday + 6)) }
+}
 
 /** Quantité encore vendable ; pour un plat, le nombre de portions que permettent les ingrédients. */
 export function available(item: Item, items: Item[]): number | null {

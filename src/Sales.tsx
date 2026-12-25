@@ -1,20 +1,28 @@
-import { CalendarBlankIcon, WalletIcon } from '@phosphor-icons/react'
+import { CalendarBlankIcon, CoinsIcon, FileXlsIcon, WalletIcon } from '@phosphor-icons/react'
 import flatpickr from 'flatpickr'
 import 'flatpickr/dist/flatpickr.min.css'
 import { French } from 'flatpickr/dist/l10n/fr.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { PAYMENTS, type Sale, type Settings } from '../shared/types.ts'
+import { PAYMENTS, type Closing, type Sale, type Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
+import { ClosingDialog } from './ClosingDialog.tsx'
 import { Dialog } from './Dialog.tsx'
-import { money, PAYMENT_NAMES, time } from './format.ts'
+import { bestSellers, download, salesCsv } from './export.ts'
+import { dateTime, dayTime, gap, isoDay, money, PAYMENT_NAMES, periodOf, PERIODS, qtyUnit, time } from './format.ts'
 import { PAYMENT_ICONS } from './icons.ts'
 import { Invoice } from './Invoice.tsx'
 
-const isoDay = (date: Date) => date.toLocaleDateString('sv')
+const longDay = (day: string) => new Date(`${day}T12:00`).toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' })
 
-export function Sales({ settings, refresh }: { settings: Settings; refresh: (done?: string) => Promise<void> }) {
+type Props = { settings: Settings; refresh: (done?: string) => Promise<void>; isManager: boolean }
+
+export function Sales({ settings, refresh, isManager }: Props) {
   const [day, setDay] = useState(() => isoDay(new Date()))
+  const [period, setPeriod] = useState<keyof typeof PERIODS>('jour')
+  const { from, to } = periodOf(period, day)
+  const [closings, setClosings] = useState<Closing[]>([])
+  const [closing, setClosing] = useState(false)
   const [sales, setSales] = useState<Sale[] | null>(null)
   const [selected, setSelected] = useState<Sale | null>(null)
   const [cancelling, setCancelling] = useState(false)
@@ -25,12 +33,17 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: (don
 
   const load = useCallback(async () => {
     try {
-      setSales(await api<Sale[]>('GET', `/sales?day=${day}`))
+      const [list, closed] = await Promise.all([
+        api<Sale[]>('GET', `/sales?from=${from}&to=${to}`),
+        api<Closing[]>('GET', `/closings?from=${from}&to=${to}`),
+      ])
+      setSales(list)
+      setClosings(closed)
       setError('')
     } catch (err) {
       setError(message(err))
     }
-  }, [day])
+  }, [from, to])
   useEffect(() => void load(), [load])
 
   const dayRef = useRef<HTMLInputElement>(null)
@@ -65,7 +78,7 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: (don
       })
       setCancelling(false)
       setSelected(credit)
-      await Promise.all([load(), refresh()])
+      await Promise.all([load(), refresh('Facture annulée, avoir créé.')])
     } catch (err) {
       setError(message(err))
     } finally {
@@ -73,28 +86,51 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: (don
     }
   }
 
+  const best = bestSellers(sales ?? [])
   const total = (list: Sale[]) => list.reduce((sum, s) => sum + s.total, 0)
   return (
     <main className="page">
       <div className="head">
         <h1>Ventes</h1>
+        <div className="actions">
+          <button disabled={!sales?.length} onClick={() => download(`ventes-${from}${from === to ? '' : `-au-${to}`}.csv`, salesCsv(sales!))}>
+            <FileXlsIcon aria-hidden /> Exporter pour Excel
+          </button>
+          <button onClick={() => setClosing(true)}>
+            <CoinsIcon aria-hidden /> Clôturer la caisse
+          </button>
+        </div>
+      </div>
+      <div className="head period">
+        <div className="categories" role="group" aria-label="Période">
+          {Object.entries(PERIODS).map(([key, name]) => (
+            <button key={key} aria-pressed={period === key} onClick={() => setPeriod(key as typeof period)}>
+              {name}
+            </button>
+          ))}
+        </div>
         <label className="date">
           <CalendarBlankIcon aria-hidden />
           <input ref={dayRef} aria-label="Jour affiché" />
         </label>
       </div>
+      {period !== 'jour' && (
+        <p className="range">
+          Du {longDay(from)} au {longDay(to)}
+        </p>
+      )}
       {error && !selected && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {sales?.length === 0 && <p className="empty">Aucune vente ce jour-là.</p>}
+      {sales?.length === 0 && <p className="empty">Aucune vente sur cette période.</p>}
       {sales && sales.length > 0 && (
         <>
           <dl className="day">
             <div>
               <WalletIcon aria-hidden />
-              <dt>Total du jour</dt>
+              <dt>Total {period === 'jour' ? 'du jour' : period === 'mois' ? 'du mois' : 'de la semaine'}</dt>
               <dd>{fmt(total(sales))}</dd>
             </div>
             {PAYMENTS.map((p) => {
@@ -108,12 +144,26 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: (don
               )
             })}
           </dl>
+          {best.length > 0 && (
+            <section className="best">
+              <h2>Les plus vendus</h2>
+              <ol>
+                {best.map((i) => (
+                  <li key={i.name}>
+                    <span>{i.name}</span>
+                    <small>{qtyUnit(i.qty, i.unit)}{i.unit === 'pièce' && (i.qty < 2000 ? ' vendu' : ' vendus')}</small>
+                    <b>{fmt(i.total)}</b>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
           <div className="scroll">
             <table className="list">
               <thead>
                 <tr>
                   <th>Numéro</th>
-                  <th className="extra">Heure</th>
+                  <th className="extra">{period === 'jour' ? 'Heure' : 'Date'}</th>
                   <th>Client ou commande</th>
                   <th className="extra">Paiement</th>
                   <th className="num">Total</th>
@@ -128,8 +178,10 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: (don
                       </button>
                       {s.refundedBy && <small> annulée</small>}
                     </td>
-                    <td className="extra">{time(s.paidAt)}</td>
-                    <td>{s.customer || s.label}</td>
+                    <td className="extra">{period === 'jour' ? time(s.paidAt) : dayTime(s.paidAt)}</td>
+                    <td>
+                      {s.customer || s.label} {s.seller && <small className="by">par {s.seller}</small>}
+                    </td>
                     <td className="extra">{PAYMENT_NAMES[s.payment]}</td>
                     <td className="num">{fmt(s.total)}</td>
                   </tr>
@@ -139,10 +191,53 @@ export function Sales({ settings, refresh }: { settings: Settings; refresh: (don
           </div>
         </>
       )}
+      {closings.length > 0 && (
+        <section className="closings">
+          <h2>Clôtures</h2>
+          <div className="scroll">
+            <table className="list">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th className="num extra">Attendu</th>
+                  <th className="num">Compté</th>
+                  <th className="num">Écart</th>
+                </tr>
+              </thead>
+              <tbody>
+                {closings.map((c) => {
+                  const diff = c.counted - c.opening - c.cash
+                  return (
+                    <tr key={c.id}>
+                      <td>
+                        {dateTime(c.closedAt)} {c.seller && <small>par {c.seller}</small>} {c.note && <small>{c.note}</small>}
+                      </td>
+                      <td className="num extra">{fmt(c.opening + c.cash)}</td>
+                      <td className="num">{fmt(c.counted)}</td>
+                      <td className="num">
+                        {diff ? <span className={diff < 0 ? 'low' : undefined}>{gap(diff)} {fmt(Math.abs(diff))}</span> : gap(0)}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      {closing && (
+        <ClosingDialog
+          currency={settings.currency}
+          onSaved={async () => {
+            await Promise.all([load(), refresh('Clôture enregistrée.')])
+          }}
+          onClose={() => setClosing(false)}
+        />
+      )}
       {selected && (
         <Dialog title={`${selected.kind === 'avoir' ? 'Avoir' : 'Facture'} ${selected.number}`} onClose={close}>
           <Invoice key={selected.id} sale={selected}>
-            {selected.kind === 'facture' && !selected.refundedBy && !cancelling && (
+            {isManager && selected.kind === 'facture' && !selected.refundedBy && !cancelling && (
               <button
                 className="quiet danger"
                 onClick={() => {

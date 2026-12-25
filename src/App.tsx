@@ -1,12 +1,14 @@
 import { ChartBarIcon, CheckCircleIcon, DownloadSimpleIcon, GearSixIcon, PackageIcon, QuestionIcon, ShoppingCartIcon, type Icon } from '@phosphor-icons/react'
-import { useCallback, useEffect, useState } from 'react'
-import type { LineInput, State } from '../shared/types.ts'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CartLine, Discount, State } from '../shared/types.ts'
 import welcome from './accueil.webp'
 import { api, message } from './api.ts'
 import { Help } from './Help.tsx'
 import { TYPE_ICONS } from './icons.ts'
 import { imageUrl } from './images.ts'
+import { Lock } from './Lock.tsx'
 import { Sales } from './Sales.tsx'
+import { Sellers } from './Sellers.tsx'
 import { SettingsForm } from './SettingsForm.tsx'
 import { Stock } from './Stock.tsx'
 import { Till } from './Till.tsx'
@@ -19,8 +21,27 @@ const TABS: Record<Tab, [name: string, icon: Icon]> = {
   reglages: ['Réglages', GearSixIcon],
 }
 
-export type Cart = { orderId?: number; label: string; lines: LineInput[]; dirty: boolean }
+export type Cart = { orderId?: number; label: string; lines: CartLine[]; discount?: Discount | null; dirty: boolean }
 export const EMPTY_CART: Cart = { label: '', lines: [], dirty: false }
+
+/** Confirmation brève. En popover, relancé à chaque message : elle passe devant une fenêtre ouverte. */
+function Toast({ notice }: { notice: { text: string } | null }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!notice) return
+    ref.current!.hidePopover()
+    ref.current!.showPopover()
+  }, [notice])
+  return (
+    <div ref={ref} popover="manual" className="notice" role="status">
+      {notice && (
+        <p>
+          <CheckCircleIcon weight="fill" aria-hidden /> {notice.text}
+        </p>
+      )}
+    </div>
+  )
+}
 
 export function App() {
   const [state, setState] = useState<State | null>(null)
@@ -37,7 +58,9 @@ export function App() {
       const next = await api<State>('GET', '/state')
       setState(next)
       // Un article supprimé quitte la commande en cours : son numéro peut resservir pour un autre.
+      const locked = next.sellers.length > 0 && !next.me
       setCart((c) => {
+        if (locked) return c
         const lines = c.lines.filter((l) => next.items.some((i) => i.id === l.itemId))
         return lines.length === c.lines.length ? c : { ...c, lines }
       })
@@ -46,7 +69,12 @@ export function App() {
       setError(message(err))
     }
   }, [])
-  useEffect(() => void refresh(), [refresh])
+  useEffect(() => {
+    void refresh()
+    const lock = () => void refresh()
+    window.addEventListener('caisse-verrouillee', lock)
+    return () => window.removeEventListener('caisse-verrouillee', lock)
+  }, [refresh])
   useEffect(() => {
     const timer = setTimeout(() => setNotice(null), 2500)
     return () => clearTimeout(timer)
@@ -62,14 +90,14 @@ export function App() {
       </main>
     ) : null
 
-  const { settings, items, orders } = state
+  const { settings, items, orders, sellers, me } = state
   if (!settings)
     return (
       <main className="setup">
         <img src={welcome} alt="" />
         <div>
           <h1>Quel commerce tenez-vous ?</h1>
-          <p>La caisse s'adapte à votre réponse. Vous pourrez la changer dans les réglages.</p>
+          <p>Bon Appoint s'adapte à votre réponse. Vous pourrez la changer dans les réglages.</p>
           <SettingsForm
             settings={null}
             locked={false}
@@ -82,6 +110,11 @@ export function App() {
       </main>
     )
 
+  if (sellers.length && !me) return <Lock {...{ settings, sellers }} onOpen={refresh} />
+
+  const isManager = me?.role !== 'vendeur'
+  const tabs = Object.entries(TABS).filter(([key]) => isManager || key === 'caisse' || key === 'ventes')
+  const shown = tabs.some(([key]) => key === tab) ? tab : 'caisse'
   const ShopIcon = TYPE_ICONS[settings.type]
   return (
     <div className="app">
@@ -89,9 +122,9 @@ export function App() {
         <span className={settings.logo ? 'logo own' : 'logo'}>
           {settings.logo ? <img src={imageUrl({ image: settings.logo, name: '' })} alt="" /> : <ShopIcon aria-hidden />}
         </span>
-        {Object.entries(TABS).map(([key, [name, TabIcon]]) => (
-          <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key as Tab)}>
-            <TabIcon weight={tab === key ? 'fill' : 'regular'} aria-hidden />
+        {tabs.map(([key, [name, TabIcon]]) => (
+          <button key={key} aria-current={shown === key ? 'page' : undefined} onClick={() => setTab(key as Tab)}>
+            <TabIcon weight={shown === key ? 'fill' : 'regular'} aria-hidden />
             {name}
           </button>
         ))}
@@ -100,26 +133,21 @@ export function App() {
           Aide
         </button>
       </nav>
-      <div className="notice" role="status">
-        {notice && (
-          <p>
-            <CheckCircleIcon weight="fill" aria-hidden /> {notice.text}
-          </p>
-        )}
-      </div>
+      <Toast notice={notice} />
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {tab === 'caisse' && <Till {...{ settings, items, orders, cart, setCart, refresh }} />}
-      {tab === 'stock' && <Stock {...{ settings, items, refresh }} />}
-      {tab === 'ventes' && <Sales {...{ settings, refresh }} />}
-      {tab === 'reglages' && (
+      {shown === 'caisse' && <Till {...{ settings, items, orders, cart, setCart, refresh, me, isManager }} />}
+      {shown === 'stock' && <Stock {...{ settings, items, refresh }} />}
+      {shown === 'ventes' && <Sales {...{ settings, refresh, isManager }} />}
+      {shown === 'reglages' && (
         <main className="page narrow">
           <h1>Réglages</h1>
-          <SettingsForm settings={settings} locked={items.length > 0} onSaved={refresh} />
-          <section className="backup">
+          <SettingsForm settings={settings} locked={items.length > 0} onSaved={() => refresh('Réglages enregistrés.')} />
+          <Sellers {...{ sellers, refresh }} />
+          <section className="panel">
             <h2>Sauvegarde</h2>
             <p>
               Un seul fichier contient vos articles, vos ventes et vos réglages. Gardez-en une copie ailleurs que sur cet

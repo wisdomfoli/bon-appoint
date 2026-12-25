@@ -41,12 +41,14 @@ export function openDb(path: string): Db {
     CREATE TABLE IF NOT EXISTS orders (
       id INTEGER PRIMARY KEY,
       label TEXT NOT NULL,
-      createdAt TEXT NOT NULL
+      createdAt TEXT NOT NULL,
+      discount TEXT NOT NULL DEFAULT ''
     ) STRICT;
     CREATE TABLE IF NOT EXISTS order_lines (
       orderId INTEGER NOT NULL REFERENCES orders ON DELETE CASCADE,
       itemId INTEGER NOT NULL REFERENCES items,
       qty INTEGER NOT NULL CHECK (qty > 0),
+      discount TEXT NOT NULL DEFAULT '',
       PRIMARY KEY (orderId, itemId)
     ) STRICT;
     CREATE TABLE IF NOT EXISTS sales (
@@ -62,7 +64,8 @@ export function openDb(path: string): Db {
       paidAt TEXT NOT NULL,
       note TEXT NOT NULL,
       issuer TEXT NOT NULL,
-      refundOf INTEGER UNIQUE REFERENCES sales
+      refundOf INTEGER UNIQUE REFERENCES sales,
+      seller TEXT NOT NULL DEFAULT ''
     ) STRICT;
     CREATE TABLE IF NOT EXISTS sale_lines (
       id INTEGER PRIMARY KEY,
@@ -72,7 +75,26 @@ export function openDb(path: string): Db {
       qty INTEGER NOT NULL,
       price INTEGER NOT NULL,
       tax INTEGER NOT NULL,
-      total INTEGER NOT NULL
+      total INTEGER NOT NULL,
+      discount INTEGER NOT NULL DEFAULT 0,
+      share INTEGER NOT NULL DEFAULT 0
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS sellers (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL UNIQUE,
+      role TEXT NOT NULL CHECK (role IN ('vendeur', 'gerant')),
+      hash TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS closings (
+      id INTEGER PRIMARY KEY,
+      closedAt TEXT NOT NULL,
+      lastSaleId INTEGER NOT NULL,
+      opening INTEGER NOT NULL,
+      cash INTEGER NOT NULL,
+      counted INTEGER NOT NULL,
+      kept INTEGER NOT NULL,
+      note TEXT NOT NULL,
+      seller TEXT NOT NULL
     ) STRICT;
     CREATE TABLE IF NOT EXISTS stock_moves (
       id INTEGER PRIMARY KEY,
@@ -88,7 +110,16 @@ export function openDb(path: string): Db {
     CREATE INDEX IF NOT EXISTS sale_lines_sale ON sale_lines (saleId);
   `)
   // Bases créées par une version plus ancienne.
-  const missing = (column: string) => !db.prepare("SELECT 1 FROM pragma_table_info('items') WHERE name = ?").get(column)
+  const missing = (column: string, table = 'items') =>
+    !db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(table, column)
+  for (const [table, column, type] of [
+    ['orders', 'discount', "TEXT NOT NULL DEFAULT ''"],
+    ['order_lines', 'discount', "TEXT NOT NULL DEFAULT ''"],
+    ['sales', 'seller', "TEXT NOT NULL DEFAULT ''"],
+    ['sale_lines', 'discount', 'INTEGER NOT NULL DEFAULT 0'],
+    ['sale_lines', 'share', 'INTEGER NOT NULL DEFAULT 0'],
+  ])
+    if (missing(column, table)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
   if (missing('image')) db.exec("ALTER TABLE items ADD COLUMN image TEXT NOT NULL DEFAULT ''")
   if (missing('sold'))
     transaction(db, () =>
