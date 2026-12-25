@@ -1,4 +1,5 @@
-import { useState, type MouseEvent } from 'react'
+import { CheckIcon, KeyIcon, StorefrontIcon, UserIcon } from '@phosphor-icons/react'
+import { useRef, useState, type MouseEvent } from 'react'
 import type { Seller, Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
@@ -23,6 +24,7 @@ export function Lock({ settings, sellers, device, onOpen, onLeave }: Props) {
   const [busy, setBusy] = useState(false)
   const [asOwner, setAsOwner] = useState(false)
   const [error, setError] = useState('')
+  const codeInput = useRef<HTMLInputElement>(null)
   const ShopIcon = TYPE_ICONS[settings.type]
 
   async function open() {
@@ -55,18 +57,29 @@ export function Lock({ settings, sellers, device, onOpen, onLeave }: Props) {
             <h1>{settings.name}</h1>
             <p>{[WORDS[settings.type].name, settings.address].filter(Boolean).join(', ')}</p>
           </header>
-          <fieldset className="choices two">
+          <fieldset className="choices two cashiers">
             <legend>Qui est à la caisse ?</legend>
             {sellers.map((s) => (
               <label key={s.id}>
-                <input type="radio" name="seller" required checked={id === s.id} onChange={() => setId(s.id)} />
-                {s.name}
+                <input
+                  type="radio"
+                  name="seller"
+                  required
+                  checked={id === s.id}
+                  onChange={() => setId(s.id)}
+                  // Au doigt ou à la souris seulement : les flèches du clavier passent d'un vendeur à l'autre.
+                  onClick={(e) => e.detail > 0 && codeInput.current?.focus()}
+                />
+                {id === s.id ? <CheckIcon weight="bold" aria-hidden /> : <UserIcon aria-hidden />}
+                <span>{s.name}</span>
               </label>
             ))}
           </fieldset>
           <label>
             Code
             <input
+              ref={codeInput}
+              className="pin"
               type="password"
               inputMode="numeric"
               autoComplete="off"
@@ -84,20 +97,25 @@ export function Lock({ settings, sellers, device, onOpen, onLeave }: Props) {
           <BusyButton className="primary" busy={busy}>
             Ouvrir la caisse
           </BusyButton>
-          {device ? (
-            <a href="/connexion" onClick={onLeave}>
-              Propriétaire ? Se connecter
-            </a>
-          ) : (
-            <>
-              <button type="button" className="link" onClick={() => setAsOwner(true)}>
-                Entrer avec le mot de passe du compte
-              </button>
-              <a href="/" onClick={onLeave}>
-                Mes commerces
+          <footer>
+            {device ? (
+              <a href="/connexion" onClick={onLeave}>
+                <KeyIcon aria-hidden />
+                Propriétaire ? Se connecter
               </a>
-            </>
-          )}
+            ) : (
+              <>
+                <button type="button" className="link" onClick={() => setAsOwner(true)}>
+                  <KeyIcon aria-hidden />
+                  Entrer comme propriétaire
+                </button>
+                <a href="/" onClick={onLeave}>
+                  <StorefrontIcon aria-hidden />
+                  Mes commerces
+                </a>
+              </>
+            )}
+          </footer>
         </form>
       </main>
       {asOwner && (

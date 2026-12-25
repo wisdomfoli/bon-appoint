@@ -1501,9 +1501,39 @@ summary + .form {
 .lock .form a:not(.button),
 .lock .link {
   justify-self: start;
-  padding: 0.35rem 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--green);
   font-weight: 600;
+  text-decoration: none;
+}
+.lock .form :is(a, .link):hover {
+  text-decoration: underline;
+}
+.lock .form > a + a {
+  margin-top: -1.25rem;
+}
+/* Ce qui ne sert pas à chaque ouverture passe sous un filet. */
+.lock footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+.lock footer .link {
+  font-size: inherit;
+}
+.lock footer svg {
+  font-size: 1.25rem;
 }
 .lock .form {
   align-content: center;
@@ -1514,8 +1544,33 @@ summary + .form {
 .lock legend {
   font-size: 1.25rem;
 }
-.lock .choices label {
-  align-content: center;
+.form .cashiers label {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 0.6rem;
+  border-radius: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.cashiers svg {
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0.7rem;
+  border-radius: 8px;
+  background: var(--canvas);
+  color: var(--soft);
+}
+.cashiers label:has(:checked) svg {
+  background: var(--green);
+  color: #fff;
+}
+.lock .pin {
+  min-height: 3.5rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.35em;
 }
 @media (max-width: 68rem) {
   .showcase > div:nth-child(3) {
@@ -1555,14 +1610,6 @@ summary + .form {
   .lock .form {
     align-content: start;
   }
-}
-
-/* Liens de même apparence, même quand l'un est un bouton. */
-.lock .link {
-  min-height: 0;
-  border: 0;
-  background: none;
-  text-decoration: underline;
 }
 
 /* Code d'appareil */

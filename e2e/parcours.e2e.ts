@@ -288,7 +288,7 @@ test("un appareil autorisé n'ouvre que sa caisse, jusqu'à ce qu'on le retire",
   await signIn(page)
   await page.getByRole('link', { name: 'Boutique Essai' }).click()
   // Le propriétaire n'a pas besoin du code d'un gérant.
-  await page.getByRole('button', { name: 'Entrer avec le mot de passe du compte' }).click()
+  await page.getByRole('button', { name: 'Entrer comme propriétaire' }).click()
   const entry = page.getByRole('dialog', { name: 'Entrer comme propriétaire' })
   await entry.getByLabel('Mot de passe de votre compte').fill(password)
   await entry.getByRole('button', { name: 'Ouvrir la caisse' }).click()
