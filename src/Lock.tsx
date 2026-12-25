@@ -2,11 +2,11 @@ import { useState, type MouseEvent } from 'react'
 import type { Seller, Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
-import photo from './connexion.webp'
 import { WORDS } from './format.ts'
 import { TYPE_ICONS } from './icons.ts'
 import { imageUrl } from './images.ts'
 import { PasswordDialog } from './PasswordDialog.tsx'
+import { Showcase } from './Showcase.tsx'
 
 type Props = {
   settings: Settings
@@ -40,7 +40,7 @@ export function Lock({ settings, sellers, device, onOpen, onLeave }: Props) {
   return (
     <>
       <main className="lock">
-        <img src={photo} alt="" />
+        <Showcase type={settings.type} />
         <form
           className="form"
           onSubmit={(e) => {

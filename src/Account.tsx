@@ -2,14 +2,14 @@ import { StorefrontIcon } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import { account, commerces, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
-import photo from './connexion.webp'
+import { Showcase } from './Showcase.tsx'
 
 const token = () => location.hash.slice(1)
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="lock">
-      <img src={photo} alt="" />
+      <Showcase type="tous" />
       <div className="form">
         <header>
           <span className="logo">

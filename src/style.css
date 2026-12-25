@@ -1405,16 +1405,56 @@ summary + .form {
 }
 .lock {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1.15fr 1fr;
   min-height: 100dvh;
 }
-/* Hauteur fixée par la fenêtre : la photo ne doit pas étirer la page. */
-.lock > img {
+/* Vitrine : les cases de la caisse, en colonnes décalées, coupées par les bords. */
+.showcase {
   position: sticky;
   top: 0;
-  width: 100%;
+  display: flex;
+  gap: 0.9rem;
   height: 100dvh;
-  object-fit: cover;
+  padding-left: 0.9rem;
+  overflow: hidden;
+}
+.showcase > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+  height: 122dvh;
+  margin-top: -4dvh;
+  animation: shelf 0.5s var(--ease-out) backwards;
+}
+.showcase > div:nth-child(2) {
+  margin-top: -16dvh;
+  --from: -1.5rem;
+}
+.showcase > div:nth-child(3) {
+  margin-top: -9dvh;
+}
+.showcase img {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: 12%;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #fff;
+  filter: brightness(0.957);
+}
+@keyframes shelf {
+  from {
+    opacity: 0;
+    transform: translateY(var(--from, 1.5rem));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .showcase > div {
+    animation: none;
+  }
 }
 /* L'enseigne : on doit savoir d'un coup d'œil à quel commerce est la caisse. */
 .lock header {
@@ -1474,15 +1514,42 @@ summary + .form {
 .lock .choices label {
   align-content: center;
 }
+@media (max-width: 68rem) {
+  .showcase > div:nth-child(3) {
+    display: none;
+  }
+}
 @media (max-width: 48rem) {
   .lock {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
-  .lock > img {
+  /* Deux rangées décalées en haut, au lieu des colonnes. */
+  .showcase {
     position: static;
-    height: 26dvh;
-    object-position: 50% 78%;
+    flex-direction: column;
+    height: auto;
+    padding: 0.6rem 0 0;
+    gap: 0.6rem;
+  }
+  .showcase > div {
+    flex: none;
+    flex-direction: row;
+    gap: 0.6rem;
+    width: 116%;
+    height: 6.25rem;
+    margin: 0 0 0 -4%;
+  }
+  .showcase > div:nth-child(2) {
+    margin: 0 0 0 -13%;
+  }
+  .showcase > div:nth-child(3) {
+    display: none;
+  }
+  .showcase img {
+    width: auto;
+    min-width: 0;
+    padding: 0.5rem;
   }
   .lock .form {
     align-content: start;
