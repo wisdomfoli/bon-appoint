@@ -16,4 +16,8 @@ test("l'état gardé n'a ni les droits du gérant ni les prix d'achat, et se ver
   expect(lastState()).toMatchObject({ me: { name: 'Afi', role: 'vendeur' }, items: [{ name: 'Savon', cost: null }] })
   vi.setSystemTime(new Date('2026-12-26T00:00:01Z'))
   expect(lastState()?.me).toBeNull()
+  vi.setSystemTime(new Date('2026-12-25T07:00:00Z'))
+  expect(lastState()?.me).toBeNull()
+  kept.set('etat-abc', JSON.stringify({ me: { id: 1, name: 'Afi', role: 'gerant' }, items: [] }))
+  expect(lastState()?.me).toBeNull()
 })

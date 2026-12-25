@@ -152,8 +152,15 @@ describe('vente sans connexion', () => {
     expect(sale.note).toBe('Vente au nom de Koffi, envoyée par Afi. Prix différent du stock : Savon.')
     const honest = { ...input, requestId: randomUUID(), lines: [{ itemId: item('Savon').id, qty: 1000, sold: { ...sold, price: 350 } }] }
     expect(shop.pay(db, honest, 'Koffi').note).toBe('')
+    const sentAfter = (hours: number) => {
+      const paidAt = new Date(Date.now() - hours * 3_600_000).toISOString()
+      return shop.pay(db, { ...honest, requestId: randomUUID(), offline: offline({ paidAt }) }, 'Koffi').note
+    }
+    expect(sentAfter(15)).toBe('')
+    expect(sentAfter(72)).toBe("Envoyée 72 heures après l'heure donnée par l'appareil.")
+    expect([sentAfter(-24), sentAfter(24 * 90)]).toEqual(Array(2).fill("Heure de l'appareil fausse, remplacée par celle de l'envoi."))
     // La marchandise est partie : le stock passe sous zéro au lieu de refuser la vente.
-    expect(item('Savon').stock).toBe(-11000)
+    expect(item('Savon').stock).toBe(-15000)
   })
   test("un article supprimé entre-temps, ou une horloge fausse, ne perdent pas la vente", () => {
     const { id } = item('Savon')

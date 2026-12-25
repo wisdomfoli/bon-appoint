@@ -414,10 +414,14 @@ function offlineItems(db: Db, lines: SoldLine[]) {
   })
 }
 
-/** Le nom et les prix d'une vente hors connexion viennent de l'appareil. Ce qui diffère d'ici est gardé pour le gérant. */
-function toCheck(offline: { seller: string }, seller: string, sold: ReturnType<typeof offlineItems>) {
+/** Le nom, l'heure et les prix d'une vente hors connexion viennent de l'appareil. Ce qui diffère d'ici est gardé pour le gérant. */
+function toCheck(offline: { seller: string; paidAt: string }, seller: string, sold: ReturnType<typeof offlineItems>) {
   const changed = sold.filter(({ item, price, tax }) => item?.price !== price || item.tax !== tax).map((l) => l.name)
+  const hours = (Date.now() - Date.parse(offline.paidAt)) / 3_600_000
   return [
+    // Cinq minutes d'avance : une horloge à peu près juste.
+    (hours < -1 / 12 || hours >= 60 * 24) && "Heure de l'appareil fausse, remplacée par celle de l'envoi.",
+    hours > 16 && hours < 60 * 24 && `Envoyée ${Math.round(hours)} heures après l'heure donnée par l'appareil.`,
     offline.seller !== seller && `Vente au nom de ${offline.seller || 'personne'}, envoyée ${seller ? `par ${seller}` : 'sans code vendeur'}.`,
     changed.length > 0 && `Prix différent du stock : ${changed.join(', ')}.`,
   ].filter(Boolean).join(' ')

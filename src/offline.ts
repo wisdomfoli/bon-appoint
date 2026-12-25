@@ -30,7 +30,10 @@ export function rememberState(state: State) {
 }
 export function lastState(): State | null {
   const saved: (State & { savedAt: number }) | null = JSON.parse(localStorage.getItem(stateKey()) ?? 'null')
-  return saved && Date.now() - saved.savedAt > SESSION ? { ...saved, me: null } : saved
+  if (!saved) return null
+  // Sans date, ou avec une date à venir, la caisse se verrouille aussi.
+  const age = Date.now() - saved.savedAt
+  return age >= 0 && age <= SESSION ? saved : { ...saved, me: null }
 }
 /** Caisses déjà ouvertes sur cet appareil, à proposer quand la liste des commerces ne répond pas. */
 export const rememberedShops = () =>
