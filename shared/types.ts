@@ -116,6 +116,15 @@ export type Closing = {
 }
 
 /** `type` est vide tant que le commerce n'est pas réglé. */
-export type CommerceSummary = { id: string; name: string; type: BusinessType | null }
+export type CommerceSummary = {
+  id: string
+  name: string
+  type: BusinessType | null
+  currency: Currency
+  /** Ventes du jour, avoirs déduits. Le jour est celui du commerce. */
+  today: number
+  /** Date d'effacement d'un commerce archivé. */
+  erasedAt: string | null
+}
 
 export type Shortage = { name: string; unit: string; stock: number; needed: number }

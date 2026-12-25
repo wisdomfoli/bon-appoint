@@ -1,6 +1,6 @@
 # Bon Appoint
 
-Caisse, facturation et stock pour un ou plusieurs commerces, sur un seul ordinateur. « Mes commerces » les liste. À l'ajout, on choisit le type :
+Caisse, facturation et stock pour un ou plusieurs commerces, sur un seul ordinateur. « Mes commerces » les liste avec leurs ventes du jour, avoirs déduits. Un compte en a 20 au plus. À l'ajout, on choisit le type :
 
 - **Boutique** : vente au comptoir, code-barres, vente au poids.
 - **Restaurant** : tables ouvertes, et chaque plat vendu retire ses ingrédients du stock.
@@ -45,6 +45,8 @@ Variables facultatives : `PORT` (4300 par défaut) et `CAISSE_DATA` (dossier des
 
 Chaque commerce a son fichier dans `data/commerces`, photos et logo compris. `data/comptes.db` contient les comptes et la liste des commerces. `data/secret.key` signe les connexions : ne la partagez pas. Elle n'est pas dans les sauvegardes. Si elle manque, une autre est créée et chacun se reconnecte. Une copie datée de l'ensemble est créée chaque jour dans `data/sauvegardes`. Ces copies sont sur le même disque : dans Réglages, « Télécharger une sauvegarde » donne un fichier à garder sur une clé ou dans le cloud.
 
+Un commerce archivé ne vend plus et peut être rétabli pendant 30 jours, puis son fichier est effacé. Les copies déjà faites dans `data/sauvegardes` restent. Avant d'archiver, « Télécharger ses données » donne le fichier du commerce.
+
 Pour restaurer un commerce : arrêter la caisse, supprimer les fichiers `-wal` et `-shm` qui portent son numéro, remplacer son fichier `.db` par la copie du même nom, relancer.
 
 Une base `data/caisse.db` d'une version précédente n'est pas encore reprise. Elle n'est ni lue ni modifiée.
@@ -63,7 +65,7 @@ Une base `data/caisse.db` d'une version précédente n'est pas encore reprise. E
 ## Limites
 
 - La caisse ne répond qu'à l'ordinateur sur lequel elle tourne.
-- Les vendeurs utilisent la caisse dans le navigateur où le propriétaire est connecté. Ils peuvent donc y ouvrir « Mes commerces ». Les appareils autorisés régleront ce point.
+- Les vendeurs utilisent la caisse dans le navigateur où le propriétaire est connecté. Ils peuvent donc y ouvrir « Mes commerces », voir les ventes, télécharger les données et archiver un commerce. Les appareils autorisés régleront ce point.
 - Les codes vendeurs sont facultatifs et règlent qui fait quoi à l'écran. Ils ne protègent pas les fichiers : une personne qui sait ouvrir un terminal sur cet ordinateur peut les effacer.
 - Le logiciel n'est certifié dans aucun pays. Vérifiez vos obligations avant de l'utiliser pour de vraies ventes.
 - « Mobile money » et « Carte » notent le moyen de paiement. Aucun paiement n'est déclenché.

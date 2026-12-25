@@ -196,7 +196,7 @@ test('remise, clôture et codes vendeurs', async ({ page }) => {
   await page.getByRole('button', { name: 'Ouvrir la caisse' }).click()
   await expect(ticket.getByRole('listitem')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Réglages' })).toBeHidden()
-  await expect(page.getByRole('link', { name: 'Mes commerces' })).toBeHidden()
+  await expect(page.getByRole('button', { name: /changer de commerce/i })).toHaveCount(0)
   await page.getByRole('button', { name: 'Aide' }).click()
   await expect(page.getByRole('heading', { name: 'Comment ça marche' })).toBeVisible()
   await page.getByRole('button', { name: 'Aller à la caisse' }).click()
@@ -231,19 +231,39 @@ test('un deuxième commerce a ses propres articles et vendeurs', async ({ page }
   await expect(items.getByRole('button', { name: /Savon/ })).toHaveCount(0)
 
   // Changer de commerce prévient si une commande serait perdue.
+  const change = page.getByRole('button', { name: 'Resto Essai : changer de commerce' })
+  const other = page.getByRole('dialog', { name: 'Changer de commerce' }).getByRole('link', { name: /Boutique Essai/ })
   await items.getByRole('button', { name: /Reste/ }).first().click()
-  await page.getByRole('link', { name: 'Mes commerces' }).click()
+  await change.click()
+  await other.click()
   const confirm = page.getByRole('dialog', { name: 'Quitter Resto Essai ?' })
   await confirm.getByRole('button', { name: 'Annuler' }).click()
   await expect(page.getByRole('complementary').getByRole('listitem')).toHaveCount(1)
-  await page.getByRole('link', { name: 'Mes commerces' }).click()
+  await change.click()
+  await other.click()
   await confirm.getByRole('button', { name: 'Quitter' }).click()
-
-  await expect(page.getByRole('listitem')).toHaveCount(2)
-  await page.getByRole('link', { name: 'Boutique Essai' }).click()
+  await expect(page.getByRole('heading', { name: 'Boutique Essai' })).toBeVisible()
   await expect(page.getByText('Qui est à la caisse ?')).toBeVisible()
   await page.getByRole('link', { name: 'Mes commerces' }).click()
+
+  // Trois ventes de 700, 600 et 350 F dans la boutique, dont une annulée. Rien dans le resto.
   await expect(page.getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByRole('link', { name: /Boutique Essai/ })).toContainText('950 F CFA')
+  await expect(page.getByRole('link', { name: /Resto Essai/ })).toContainText('0 F CFA')
+  await expect(page.getByRole('definition')).toHaveText('950 F CFA')
+
+  // Archiver, télécharger, rétablir.
+  await page.getByRole('button', { name: 'Archiver Boutique Essai' }).click()
+  const archive = page.getByRole('dialog', { name: 'Archiver Boutique Essai ?' })
+  const [copy] = await Promise.all([page.waitForEvent('download'), archive.getByRole('link', { name: 'Télécharger ses données' }).click()])
+  expect(readFileSync(await copy.path()).subarray(0, 15).toString()).toBe('SQLite format 3')
+  await archive.getByRole('button', { name: 'Archiver' }).click()
+  const archived = page.getByRole('region', { name: 'Commerces archivés' })
+  await expect(archived.getByText(/Sera effacé le/)).toBeVisible()
+  await expect(page.getByRole('definition')).toHaveText('0 F CFA')
+  await archived.getByRole('button', { name: 'Rétablir Boutique Essai' }).click()
+  await expect(archived).toBeHidden()
+  await expect(page.getByRole('link', { name: /Boutique Essai/ })).toBeVisible()
 
   await page.goto('/commerces/inconnu')
   await expect(page.getByText('Commerce introuvable.')).toBeVisible()

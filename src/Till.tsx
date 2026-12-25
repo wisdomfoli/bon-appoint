@@ -1,4 +1,5 @@
 import {
+  CaretDownIcon,
   BasketIcon, ClockIcon, LockSimpleIcon, MagnifyingGlassIcon, MinusIcon, PercentIcon, PlusIcon, TrashIcon,
 } from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
@@ -23,9 +24,10 @@ type Props = {
   refresh: (done?: string) => Promise<void>
   me: Seller | null
   isManager: boolean
+  onSwitch: () => void
 }
 
-export function Till({ settings, items, orders, cart, setCart, refresh, me, isManager }: Props) {
+export function Till({ settings, items, orders, cart, setCart, refresh, me, isManager, onSwitch }: Props) {
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const [paying, setPaying] = useState(false)
@@ -140,7 +142,14 @@ export function Till({ settings, items, orders, cart, setCart, refresh, me, isMa
       <section aria-label="Articles">
         <header className="top">
           <div>
-            <h1>{settings.name}</h1>
+            <div className="title">
+              <h1>{settings.name}</h1>
+              {isManager && (
+                <button className="round" aria-label="Changer de commerce" onClick={onSwitch}>
+                  <CaretDownIcon weight="bold" aria-hidden />
+                </button>
+              )}
+            </div>
             <p>{new Date().toLocaleDateString('fr', { timeZone: settings.timeZone, weekday: 'long', day: 'numeric', month: 'long' })}</p>
             {me && (
               <button

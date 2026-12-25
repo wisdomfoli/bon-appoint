@@ -17,9 +17,12 @@ const accounts = await openAccounts(dir, `http://localhost:${port}`, printMail)
 const commerces = openCommerces(dir, accounts.owner)
 
 // shortcut: ces copies restent sur le même disque, à remplacer par une copie chez un autre fournisseur au lot 6
-const backupToday = () => commerces.backup(new Date().toLocaleDateString('sv'))
-backupToday()
-setInterval(backupToday, 3_600_000)
+const upkeep = () => {
+  commerces.backup(new Date().toLocaleDateString('sv'))
+  commerces.eraseExpired()
+}
+upkeep()
+setInterval(upkeep, 3_600_000)
 
 const app = express()
 const server = createServer(app)

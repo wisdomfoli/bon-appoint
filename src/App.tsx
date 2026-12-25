@@ -11,6 +11,7 @@ import { Lock } from './Lock.tsx'
 import { Sales } from './Sales.tsx'
 import { Sellers } from './Sellers.tsx'
 import { SettingsForm } from './SettingsForm.tsx'
+import { SwitchDialog } from './SwitchDialog.tsx'
 import { Stock } from './Stock.tsx'
 import { Till } from './Till.tsx'
 
@@ -50,7 +51,8 @@ export function App() {
   const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>('caisse')
   const [cart, setCart] = useState(EMPTY_CART)
-  const [leaving, setLeaving] = useState(false)
+  const [leaving, setLeaving] = useState('')
+  const [switching, setSwitching] = useState(false)
   const [notice, setNotice] = useState<{ text: string } | null>(null)
 
   /** Relit les données. `done` confirme à l'écran ce qui vient d'être enregistré. */
@@ -127,19 +129,20 @@ export function App() {
       </main>
     )
 
-  // Ouvrir la liste recharge la page : une commande en cours serait perdue.
-  const leave = (e: MouseEvent) => {
+  // Ouvrir un autre commerce recharge la page : une commande en cours serait perdue.
+  const leave = (e: MouseEvent<HTMLAnchorElement>) => {
     if (!cart.dirty || !cart.lines.length) return
     e.preventDefault()
-    setLeaving(true)
+    setSwitching(false)
+    setLeaving(e.currentTarget.href)
   }
   const leaveDialog = leaving && (
     <ConfirmDialog
       title={`Quitter ${settings.name} ?`}
       text="La commande en cours n'est pas encore gardée. Elle sera perdue."
       action="Quitter"
-      onConfirm={() => location.assign('/')}
-      onClose={() => setLeaving(false)}
+      onConfirm={() => location.assign(leaving)}
+      onClose={() => setLeaving('')}
     />
   )
 
@@ -155,15 +158,24 @@ export function App() {
   const tabs = Object.entries(TABS).filter(([key]) => isManager || (key !== 'stock' && key !== 'reglages'))
   const shown = tabs.some(([key]) => key === tab) ? tab : 'caisse'
   const ShopIcon = TYPE_ICONS[settings.type]
+  const sign = (
+    <>
+      <span className={settings.logo ? 'logo own' : 'logo'}>
+        {settings.logo ? <img src={imageUrl({ image: settings.logo, name: '' })} alt="" /> : <ShopIcon aria-hidden />}
+      </span>
+      <b>{settings.name}</b>
+    </>
+  )
   return (
     <div className="app">
       <nav className="rail" aria-label="Écrans">
-        <a
-          className={settings.logo ? 'logo own' : 'logo'}
-          {...(isManager && { href: '/', title: 'Mes commerces', 'aria-label': 'Mes commerces', onClick: leave })}
-        >
-          {settings.logo ? <img src={imageUrl({ image: settings.logo, name: '' })} alt="" /> : <ShopIcon aria-hidden />}
-        </a>
+        {isManager ? (
+          <button className="shop" title="Changer de commerce" aria-label={`${settings.name} : changer de commerce`} onClick={() => setSwitching(true)}>
+            {sign}
+          </button>
+        ) : (
+          <div className="shop">{sign}</div>
+        )}
         {tabs.map(([key, [name, TabIcon]]) => (
           <button key={key} aria-current={shown === key ? 'page' : undefined} onClick={() => setTab(key as Tab)}>
             <TabIcon weight={shown === key ? 'fill' : 'regular'} aria-hidden />
@@ -177,16 +189,16 @@ export function App() {
           {error}
         </p>
       )}
-      {shown === 'caisse' && <Till {...{ settings, items, orders, cart, setCart, refresh, me, isManager }} />}
+      {shown === 'caisse' && <Till {...{ settings, items, orders, cart, setCart, refresh, me, isManager }} onSwitch={() => setSwitching(true)} />}
       {shown === 'stock' && <Stock {...{ settings, items, refresh }} />}
       {shown === 'ventes' && <Sales {...{ settings, refresh, isManager }} />}
       {shown === 'reglages' && (
         <main className="page narrow">
           <header className="head">
             <h1>Réglages</h1>
-            <a className="button" href="/" onClick={leave}>
-              <StorefrontIcon aria-hidden /> Mes commerces
-            </a>
+            <button onClick={() => setSwitching(true)}>
+              <StorefrontIcon aria-hidden /> Changer de commerce
+            </button>
           </header>
           <SettingsForm settings={settings} locked={items.length > 0} onSaved={() => refresh('Réglages enregistrés.')} />
           <Sellers {...{ sellers, refresh }} />
@@ -202,6 +214,7 @@ export function App() {
           </section>
         </main>
       )}
+      {switching && <SwitchDialog onLeave={leave} onClose={() => setSwitching(false)} />}
       {leaveDialog}
       {shown === 'aide' && <Help type={settings.type} onStart={() => setTab('caisse')} />}
     </div>

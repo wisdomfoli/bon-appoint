@@ -114,6 +114,14 @@ export function getSales(db: Db, from: string, to: string): Sale[] {
     .map((r) => toSale(db, r))
 }
 
+export function todayTotal(db: Db): number {
+  const today = dayIn(zone(db))(now())
+  const kept = within(db, today, today)
+  return all<{ paidAt: string; total: number }>(db, `SELECT paidAt, total FROM sales WHERE ${near('paidAt')}`, today, today)
+    .filter((s) => kept(s.paidAt))
+    .reduce((sum, s) => sum + s.total, 0)
+}
+
 export function getMoves(db: Db, itemId: number): StockMove[] {
   return all<StockMove>(
     db,

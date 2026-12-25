@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { CommerceSummary, Sale, State } from '../shared/types.ts'
 import { openDb } from './db.ts'
-import { startTest } from './essai.ts'
+import { PASSWORD, startTest } from './essai.ts'
 import { getSettings } from './shop.ts'
 
 let t: Awaited<ReturnType<typeof startTest>>
@@ -71,8 +72,8 @@ test('les commerces sont retrouvés après un redémarrage', async () => {
   const { id: b } = (await call<{ id: string }>('POST', '')).body
   await t.restart()
   expect((await call<CommerceSummary[]>('GET', '')).body).toEqual([
-    { id: a, name: 'Resto', type: 'restaurant' },
-    { id: b, name: '', type: null },
+    { id: a, name: 'Resto', type: 'restaurant', currency: 'XOF', today: 0, erasedAt: null },
+    { id: b, name: '', type: null, currency: 'XOF', today: 0, erasedAt: null },
   ])
 })
 
@@ -106,4 +107,81 @@ test('le jour et l’année suivent le fuseau horaire du commerce', async () => 
   expect([await count(douala, '2026-12-31'), await count(douala, '2027-01-01')]).toEqual([0, 1])
   const settings = { ...(await state(lome)).settings, timeZone: 'Lune/Mer' }
   expect((await call('PUT', `/${lome}/settings`, { settings, examples: false })).status).toBe(400)
+})
+
+const list = async () => (await call<CommerceSummary[]>('GET', '')).body
+const files = (id: string) => readdirSync(join(t.dir, 'commerces')).filter((f) => f.startsWith(id))
+
+test('le total du jour déduit les avoirs et suit le jour de chaque commerce', async () => {
+  const [lome, douala] = [await create('Lomé'), await create('Douala', { timeZone: 'Africa/Douala', currency: 'XAF' })]
+  vi.useFakeTimers({ now: new Date('2026-12-24T22:30:00Z'), toFake: ['Date'] })
+  const [sale] = [await sell(lome), await sell(douala)]
+  const totals = async () => (await list()).map((c) => [c.currency, c.today])
+  expect(sale.total).toBeGreaterThan(0)
+  expect(await totals()).toEqual([['XOF', sale.total], ['XAF', sale.total]])
+  // Il est passé minuit à Douala, pas à Lomé.
+  vi.setSystemTime(new Date('2026-12-24T23:30:00Z'))
+  expect(await totals()).toEqual([['XOF', sale.total], ['XAF', 0]])
+  await call('POST', `/${lome}/sales/${sale.id}/refund`, { requestId: randomUUID(), note: 'x', restock: true })
+  expect(await totals()).toEqual([['XOF', 0], ['XAF', 0]])
+})
+
+test('un commerce archivé ne vend plus, se rétablit, puis s’efface après 30 jours', async () => {
+  const [a, b] = [await create('A'), await create('B')]
+  const sale = await sell(a)
+  // Une connexion dure 30 jours : elle expire aussi quand l'horloge avance.
+  const again = async () => {
+    account = (await t.call('POST', '/auth/sign-in/email', { email: 'ama@essai.test', password: PASSWORD })).cookie
+  }
+  vi.useFakeTimers({ now: new Date('2026-12-25T10:00:00Z'), toFake: ['Date'] })
+  expect((await call('POST', `/${a}/archive`, {})).status).toBe(200)
+  expect((await list())[0]).toMatchObject({ id: a, name: 'A', erasedAt: '2027-01-24T10:00:00.000Z' })
+  expect((await call('GET', `/${a}/state`)).status).toBe(410)
+  expect((await call('POST', `/${a}/sales`, {})).status).toBe(410)
+  // Archiver une deuxième fois ne repousse pas la date.
+  vi.setSystemTime(new Date('2027-01-24T09:59:00Z'))
+  await call('POST', `/${a}/archive`, {})
+  t.commerces.eraseExpired()
+  await again()
+  expect((await call('POST', `/${a}/restore`, {})).status).toBe(200)
+  expect((await list())[0].erasedAt).toBeNull()
+  expect((await call<Sale[]>('GET', `/${a}/sales?from=2026-01-01&to=2027-12-31`)).body.map((s) => s.number)).toEqual([sale.number])
+
+  await call('POST', `/${a}/archive`, {})
+  vi.setSystemTime(new Date('2027-02-23T09:58:00Z'))
+  await again()
+  t.commerces.eraseExpired()
+  expect(await list()).toHaveLength(2)
+  vi.setSystemTime(new Date('2027-02-23T10:00:00Z'))
+  t.commerces.eraseExpired()
+  expect((await list()).map((c) => c.id)).toEqual([b])
+  expect([files(a), files(b).length > 0]).toEqual([[], true])
+  expect((await call('POST', `/${a}/restore`, {})).status).toBe(404)
+  expect((await call('GET', `/${b}/state`)).status).toBe(200)
+})
+
+test('le propriétaire télécharge son commerce, même archivé ou protégé par un code vendeur', async () => {
+  const a = await create('A')
+  await call('POST', `/${a}/sellers`, { name: 'Afi', code: '1234', role: 'gerant' })
+  await call('POST', `/${a}/archive`, {})
+  const res = await call<string>('GET', `/${a}/export`)
+  expect([res.status, res.body.slice(0, 15)]).toEqual([200, 'SQLite format 3'])
+})
+
+test('un compte a 20 commerces au plus, archivés compris', async () => {
+  const { id } = (await call<{ id: string }>('POST', '')).body
+  await call('POST', `/${id}/archive`, {})
+  for (let i = 1; i < 20; i++) expect((await call('POST', '')).status).toBe(201)
+  expect((await call('POST', '')).status).toBe(409)
+  const other = await t.owner('kofi@essai.test')
+  expect((await t.call('POST', '/commerces', {}, other)).status).toBe(201)
+})
+
+test('une liste de commerces créée avant l’archivage s’ouvre et garde ses commerces', async () => {
+  const a = await create('A')
+  const db = new DatabaseSync(join(t.dir, 'comptes.db'))
+  db.exec('ALTER TABLE commerces DROP COLUMN archivedAt')
+  db.close()
+  await t.restart()
+  expect((await list()).map((c) => [c.id, c.erasedAt])).toEqual([[a, null]])
 })

@@ -6,10 +6,15 @@ export class ApiError extends Error {
 
 /** Le commerce ouvert vient de l'adresse de la page : /commerces/3f9c… Vide sur « Mes commerces ». */
 export const commerceId = () => location.pathname.match(/^\/commerces\/([\w-]+)/)?.[1]
-export const apiUrl = (path: string) => `/api/commerces${commerceId() ? `/${commerceId()}` : ''}${path}`
+export const apiUrl = (path: string) => `/api/commerces/${commerceId()}${path}`
 
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(apiUrl(path), {
+/** Appel au commerce ouvert. */
+export const api = <T>(method: string, path: string, body?: unknown) => request<T>(method, apiUrl(path), body)
+/** Appel à la liste des commerces du compte. */
+export const commerces = <T>(method: string, path = '') => request<T>(method, `/api/commerces${path}`)
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
     method,
     headers: { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),

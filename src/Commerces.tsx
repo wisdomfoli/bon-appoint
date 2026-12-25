@@ -1,53 +1,118 @@
-import { PlusIcon, SignOutIcon } from '@phosphor-icons/react'
-import { useCallback, useEffect, useState } from 'react'
-import type { CommerceSummary } from '../shared/types.ts'
-import { account, api, message } from './api.ts'
+import { ArchiveIcon, ArrowCounterClockwiseIcon, DownloadSimpleIcon, PlusIcon, SignOutIcon } from '@phosphor-icons/react'
+import { useCallback, useEffect, useState, type MouseEvent } from 'react'
+import type { CommerceSummary, Currency } from '../shared/types.ts'
+import { account, commerces, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
-import { WORDS } from './format.ts'
+import { ConfirmDialog } from './Dialog.tsx'
+import { money, WORDS } from './format.ts'
 import { TYPE_ICONS } from './icons.ts'
+
+const day = (iso: string | number) => new Date(iso).toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' })
+
+/** Commerces en service, avec leurs ventes du jour. */
+export function CommerceList({ list, current, onOpen, onArchive }: {
+  list: CommerceSummary[]
+  current?: string
+  onOpen?: (e: MouseEvent<HTMLAnchorElement>) => void
+  onArchive?: (commerce: CommerceSummary) => void
+}) {
+  return (
+    <ul className="shops">
+      {list.map((c) => {
+        if (!c.type || c.erasedAt) return null
+        const TypeIcon = TYPE_ICONS[c.type]
+        return (
+          <li key={c.id}>
+            <a href={`/commerces/${c.id}`} onClick={onOpen} aria-current={c.id === current ? 'page' : undefined}>
+              <TypeIcon aria-hidden />
+              <span>
+                <b>{c.name}</b>
+                {WORDS[c.type].name}
+              </span>
+              <span className="today">{money(c.today, c.currency)}</span>
+            </a>
+            {onArchive && (
+              <button className="round" aria-label={`Archiver ${c.name}`} title="Archiver" onClick={() => onArchive(c)}>
+                <ArchiveIcon aria-hidden />
+              </button>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+const Export = ({ id }: { id: string }) => (
+  <a className="button" href={`/api/commerces/${id}/export`} download>
+    <DownloadSimpleIcon aria-hidden /> Télécharger ses données
+  </a>
+)
 
 export function Commerces() {
   const [list, setList] = useState<CommerceSummary[] | null>(null)
+  const [archiving, setArchiving] = useState<CommerceSummary | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
     try {
-      setList(await api<CommerceSummary[]>('GET', ''))
+      setList(await commerces<CommerceSummary[]>('GET'))
       setError('')
     } catch (err) {
       setError(message(err))
     }
   }, [])
-  useEffect(() => void load(), [load])
+  useEffect(() => {
+    void load()
+    // Un autre appareil a pu vendre entre-temps.
+    const again = () => void (document.visibilityState === 'visible' && load())
+    const timer = setInterval(again, 30_000)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', again)
+    }
+  }, [load])
 
-  async function add() {
+  async function run(action: () => Promise<unknown>) {
     setBusy(true)
     try {
-      // Un ajout abandonné avant les réglages est repris, au lieu d'en créer un autre.
-      const { id } = list?.find((c) => !c.type) ?? (await api<{ id: string }>('POST', ''))
-      location.assign(`/commerces/${id}`)
+      await action()
     } catch (err) {
       setError(message(err))
+    } finally {
       setBusy(false)
     }
   }
-
-  async function signOut() {
-    try {
+  const add = () =>
+    run(async () => {
+      // Un ajout abandonné avant les réglages est repris, au lieu d'en créer un autre.
+      const { id } = list?.find((c) => !c.type && !c.erasedAt) ?? (await commerces<{ id: string }>('POST'))
+      location.assign(`/commerces/${id}`)
+    })
+  const signOut = () =>
+    run(async () => {
       await account('/sign-out')
       location.assign('/')
-    } catch (err) {
-      setError(message(err))
-    }
-  }
+    })
+  const move = (id: string, action: 'archive' | 'restore') =>
+    run(async () => {
+      await commerces('POST', `/${id}/${action}`)
+      await load()
+    })
+
+  const active = list?.filter((c) => c.type && !c.erasedAt) ?? []
+  const archived = list?.filter((c) => c.erasedAt) ?? []
+  const totals = new Map<Currency, number>()
+  for (const c of active) totals.set(c.currency, (totals.get(c.currency) ?? 0) + c.today)
 
   return (
     <main className="commerces">
       <header className="head">
         <h1>Mes commerces</h1>
         {list && (
-          <button className="quiet" onClick={() => void signOut()}>
+          <button className="quiet" disabled={busy} onClick={() => void signOut()}>
             <SignOutIcon aria-hidden /> Se déconnecter
           </button>
         )}
@@ -60,28 +125,58 @@ export function Commerces() {
       {!list && error && <button onClick={() => void load()}>Réessayer</button>}
       {list && (
         <>
-          {!list.some((c) => c.type) && <p>Ajoutez votre premier commerce : une boutique, un restaurant ou un service.</p>}
-          <ul>
-            {list.map(({ id, name, type }) => {
-              if (!type) return null
-              const TypeIcon = TYPE_ICONS[type]
-              return (
-                <li key={id}>
-                  <a href={`/commerces/${id}`}>
-                    <TypeIcon aria-hidden />
-                    <span>
-                      <b>{name}</b>
-                      {WORDS[type].name}
-                    </span>
-                  </a>
-                </li>
-              )
-            })}
-          </ul>
+          {active.length ? (
+            <dl className="takings">
+              <dt>Ventes d'aujourd'hui</dt>
+              {[...totals].map(([currency, total]) => (
+                <dd key={currency}>{money(total, currency)}</dd>
+              ))}
+            </dl>
+          ) : (
+            <p>Ajoutez {archived.length ? 'un' : 'votre premier'} commerce : une boutique, un restaurant ou un service.</p>
+          )}
+          <CommerceList list={list} onArchive={setArchiving} />
           <BusyButton className="primary" type="button" busy={busy} onClick={() => void add()}>
             <PlusIcon aria-hidden /> Ajouter un commerce
           </BusyButton>
+          {archived.length > 0 && (
+            <section aria-label="Commerces archivés">
+              <h2>Archivés</h2>
+              <ul className="archived">
+                {archived.map((c) => (
+                  <li key={c.id}>
+                    <p>
+                      <b>{c.name || 'Commerce sans nom'}</b>
+                      Sera effacé le {day(c.erasedAt!)}
+                    </p>
+                    <div className="actions">
+                      <button disabled={busy} aria-label={`Rétablir ${c.name}`} onClick={() => void move(c.id, 'restore')}>
+                        <ArrowCounterClockwiseIcon aria-hidden /> Rétablir
+                      </button>
+                      <Export id={c.id} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </>
+      )}
+      {archiving && (
+        <ConfirmDialog
+          title={`Archiver ${archiving.name} ?`}
+          text={
+            <>
+              Sa caisse se ferme tout de suite. Vous pouvez le rétablir jusqu'au {day(Date.now() + 30 * 86_400_000)}. Ensuite, ses
+              articles, ses ventes et ses factures sont effacés. Gardez-en une copie : la loi peut vous demander vos factures
+              pendant plusieurs années.
+            </>
+          }
+          extra={<Export id={archiving.id} />}
+          action="Archiver"
+          onConfirm={() => void move(archiving.id, 'archive')}
+          onClose={() => setArchiving(null)}
+        />
       )}
     </main>
   )

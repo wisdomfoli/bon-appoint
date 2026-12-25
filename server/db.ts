@@ -108,6 +108,7 @@ export function openDb(path: string): Db {
     ) STRICT;
     CREATE INDEX IF NOT EXISTS stock_moves_item ON stock_moves (itemId, id);
     CREATE INDEX IF NOT EXISTS sale_lines_sale ON sale_lines (saleId);
+    CREATE INDEX IF NOT EXISTS sales_paid ON sales (paidAt);
   `)
   // Bases créées par une version plus ancienne.
   const missing = (column: string, table = 'items') =>

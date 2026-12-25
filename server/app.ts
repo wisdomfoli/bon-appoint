@@ -1,7 +1,7 @@
 import { mkdtempSync, rm } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
+import express, { type ErrorRequestHandler, type NextFunction, type RequestHandler, type Response } from 'express'
 import { z } from 'zod'
 import { dayIn } from '../shared/dates.ts'
 import { BUSINESS_TYPES, CURRENCIES, PAYMENTS, ROLES, STOCK_ACTIONS, type Seller } from '../shared/types.ts'
@@ -119,14 +119,31 @@ export const onError: ErrorRequestHandler = (err, _req, res, _next) => {
   }
 }
 
+/** Envoie la base en un fichier. Une copie faite par SQLite reste cohérente même si une vente arrive en même temps. */
+export function sendCopy(db: Db, res: Response, next: NextFunction) {
+  const dir = mkdtempSync(join(tmpdir(), 'caisse-'))
+  const clean = () => rm(dir, { recursive: true, force: true, maxRetries: 3 }, () => {})
+  try {
+    const file = join(dir, 'caisse.db')
+    db.prepare('VACUUM INTO ?').run(file)
+    res.download(file, `caisse-${dayIn(shop.zone(db))(new Date().toISOString())}.db`, (err) => {
+      clean()
+      if (err && !res.headersSent) next(err)
+    })
+  } catch (err) {
+    clean()
+    throw err
+  }
+}
+
 export function createApi(db: Db) {
   const api = express.Router()
   const sessions = staff.createSessions(db)
   const token = (req: express.Request) => req.headers.cookie?.match(/(?:^|; )caisse=([0-9a-f]{64})/)?.[1] ?? ''
-  const signIn = (res: express.Response, value: string) =>
+  const signIn = (res: Response, value: string) =>
     res.cookie('caisse', value, { httpOnly: true, sameSite: 'strict', path: res.req.baseUrl })
-  const seller = (res: express.Response) => (res.locals.me as Seller | null)?.name ?? ''
-  const isManager = (res: express.Response) => !res.locals.sellers.length || res.locals.me?.role === 'gerant'
+  const seller = (res: Response) => (res.locals.me as Seller | null)?.name ?? ''
+  const isManager = (res: Response) => !res.locals.sellers.length || res.locals.me?.role === 'gerant'
   const manager: RequestHandler = (_req, res, next) => {
     if (isManager(res)) next()
     else res.status(403).json({ error: 'Réservé au gérant.' })
@@ -190,22 +207,7 @@ export function createApi(db: Db) {
     res.json(shop.saveSettings(db, settings, examples))
   })
 
-  // Une copie faite par SQLite reste cohérente même si une vente arrive en même temps.
-  api.get('/backup', manager, (_req, res, next) => {
-    const dir = mkdtempSync(join(tmpdir(), 'caisse-'))
-    const clean = () => rm(dir, { recursive: true, force: true, maxRetries: 3 }, () => {})
-    try {
-      const file = join(dir, 'caisse.db')
-      db.prepare('VACUUM INTO ?').run(file)
-      res.download(file, `caisse-${dayIn(shop.zone(db))(new Date().toISOString())}.db`, (err) => {
-        clean()
-        if (err && !res.headersSent) next(err)
-      })
-    } catch (err) {
-      clean()
-      throw err
-    }
-  })
+  api.get('/backup', manager, (_req, res, next) => sendCopy(db, res, next))
 
   api.post('/items', manager, (req, res) => {
     const { item, stock } = z.object({ item: itemBody, stock: stockQty }).parse(req.body)

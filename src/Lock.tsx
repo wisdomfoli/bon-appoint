@@ -6,7 +6,7 @@ import { WORDS } from './format.ts'
 import { TYPE_ICONS } from './icons.ts'
 import { imageUrl } from './images.ts'
 
-type Props = { settings: Settings; sellers: Seller[]; onOpen: () => Promise<void>; onLeave: (e: MouseEvent) => void }
+type Props = { settings: Settings; sellers: Seller[]; onOpen: () => Promise<void>; onLeave: (e: MouseEvent<HTMLAnchorElement>) => void }
 
 /** Écran affiché tant qu'aucun vendeur n'a donné son code. La commande en cours reste en attente derrière. */
 export function Lock({ settings, sellers, onOpen, onLeave }: Props) {

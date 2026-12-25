@@ -33,14 +33,15 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   )
 }
 
-export type Question = { title: string; text: string; action: string; onConfirm: () => void }
+export type Question = { title: string; text: ReactNode; extra?: ReactNode; action: string; onConfirm: () => void }
 
 /** Demande un accord avant une perte. Le bouton sûr a le focus : Entrée n'efface rien par accident. */
-export function ConfirmDialog({ title, text, action, onConfirm, onClose }: Question & { onClose: () => void }) {
+export function ConfirmDialog({ title, text, extra, action, onConfirm, onClose }: Question & { onClose: () => void }) {
   return (
     <Dialog title={title} onClose={onClose}>
       <div className="confirm">
         <p>{text}</p>
+        {extra}
         <div className="actions">
           <button data-focus onClick={onClose}>
             Annuler

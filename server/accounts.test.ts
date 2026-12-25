@@ -116,7 +116,7 @@ test("chaque adresse d'un commerce est fermée sans connexion et avec le compte 
   // Ouvert par sa propriétaire : le commerce est déjà en mémoire quand l'autre compte essaie.
   expect((await t.call('GET', `/commerces/${id}/state`, undefined, ama)).status).toBe(200)
 
-  for (const route of [...ROUTES, 'GET ', 'POST ']) {
+  for (const route of [...ROUTES, 'POST /archive', 'POST /restore', 'GET /export', 'GET ', 'POST ']) {
     const [method, path] = route.split(' ')
     const body = method === 'GET' ? undefined : {}
     const target = path ? `/commerces/${id}${path}` : '/commerces'
@@ -124,7 +124,7 @@ test("chaque adresse d'un commerce est fermée sans connexion et avec le compte 
     if (path) expect(await t.call(method, target, body, kofi), route).toMatchObject({ status: 404, body: { error: 'Commerce introuvable.' } })
   }
   expect((await t.call('GET', '/commerces', undefined, kofi)).body).toEqual([])
-  expect((await t.call<CommerceSummary[]>('GET', '/commerces', undefined, ama)).body).toHaveLength(1)
+  expect((await t.call<CommerceSummary[]>('GET', '/commerces', undefined, ama)).body).toMatchObject([{ id, erasedAt: null }])
   expect((await t.call('GET', `/commerces/${randomUUID()}/state`, undefined, ama)).status).toBe(404)
 })
 
