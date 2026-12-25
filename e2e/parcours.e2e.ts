@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 test('du premier lancement à l’avoir', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveTitle('Bon Appoint')
+  await page.getByRole('button', { name: 'Ajouter un commerce' }).click()
   await page.getByRole('radio', { name: 'Boutique' }).check()
   await page.getByLabel('Nom du commerce').fill('Boutique Essai')
   await page.getByLabel('Ajouter un logo').setInputFiles('src/images/pain.webp')
@@ -62,7 +63,7 @@ test('du premier lancement à l’avoir', async ({ page }) => {
 
   // Réglages : le bouton tourne pendant l'envoi, puis confirme.
   await page.getByRole('button', { name: 'Réglages' }).click()
-  await page.route('**/api/settings', async (route) => {
+  await page.route('**/api/commerces/*/settings', async (route) => {
     await new Promise((ok) => setTimeout(ok, 500))
     await route.continue()
   })
@@ -85,6 +86,7 @@ test('du premier lancement à l’avoir', async ({ page }) => {
 
 test('remise, clôture et codes vendeurs', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('link', { name: 'Boutique Essai' }).click()
   const savon = page.getByRole('region', { name: 'Articles' }).getByRole('button', { name: /Savon/ })
   const ticket = page.getByRole('complementary', { name: 'Commande en cours' })
   await savon.click()
@@ -143,6 +145,7 @@ test('remise, clôture et codes vendeurs', async ({ page }) => {
   await page.getByRole('button', { name: 'Ouvrir la caisse' }).click()
   await expect(ticket.getByRole('listitem')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Réglages' })).toBeHidden()
+  await expect(page.getByRole('link', { name: 'Mes commerces' })).toBeHidden()
   await page.getByRole('button', { name: 'Aide' }).click()
   await expect(page.getByRole('heading', { name: 'Comment ça marche' })).toBeVisible()
   await page.getByRole('button', { name: 'Aller à la caisse' }).click()
@@ -154,4 +157,43 @@ test('remise, clôture et codes vendeurs', async ({ page }) => {
   await page.getByRole('button', { name: /^F-\d{4}-0003$/ }).click()
   await expect(page.getByRole('button', { name: 'Imprimer le ticket' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Annuler cette facture' })).toBeHidden()
+})
+
+test('un deuxième commerce a ses propres articles et vendeurs', async ({ page }) => {
+  await page.goto('/')
+  // Un ajout abandonné ne laisse pas de commerce vide derrière lui.
+  await page.getByRole('button', { name: 'Ajouter un commerce' }).click()
+  await expect(page.getByRole('radio', { name: 'Restaurant' })).toBeVisible()
+  const unfinished = page.url()
+  await page.goto('/')
+  await expect(page.getByRole('listitem')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Ajouter un commerce' }).click()
+  await expect(page).toHaveURL(unfinished)
+
+  await page.getByRole('radio', { name: 'Restaurant' }).check()
+  await page.getByLabel('Nom du commerce').fill('Resto Essai')
+  await page.getByLabel("Ajouter des articles d'exemple").check()
+  await page.getByRole('button', { name: 'Ouvrir la caisse' }).click()
+  await page.getByRole('button', { name: 'Aller à la caisse' }).click()
+  const items = page.getByRole('region', { name: 'Articles' })
+  await expect(items.getByRole('heading', { name: 'Resto Essai' })).toBeVisible()
+  await expect(items.getByRole('button', { name: /Savon/ })).toHaveCount(0)
+
+  // Changer de commerce prévient si une commande serait perdue.
+  await items.getByRole('button', { name: /Reste/ }).first().click()
+  await page.getByRole('link', { name: 'Mes commerces' }).click()
+  const confirm = page.getByRole('dialog', { name: 'Quitter Resto Essai ?' })
+  await confirm.getByRole('button', { name: 'Annuler' }).click()
+  await expect(page.getByRole('complementary').getByRole('listitem')).toHaveCount(1)
+  await page.getByRole('link', { name: 'Mes commerces' }).click()
+  await confirm.getByRole('button', { name: 'Quitter' }).click()
+
+  await expect(page.getByRole('listitem')).toHaveCount(2)
+  await page.getByRole('link', { name: 'Boutique Essai' }).click()
+  await expect(page.getByText('Qui est à la caisse ?')).toBeVisible()
+
+  await page.goto('/commerces/inconnu')
+  await expect(page.getByText('Commerce introuvable.')).toBeVisible()
+  await page.getByRole('link', { name: 'Mes commerces' }).click()
+  await expect(page.getByRole('heading', { name: 'Mes commerces' })).toBeVisible()
 })

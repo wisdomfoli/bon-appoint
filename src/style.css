@@ -1165,6 +1165,50 @@ summary + .form {
   }
 }
 
+/* Mes commerces */
+.commerces {
+  display: grid;
+  justify-items: start;
+  gap: 1.5rem;
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 8vh, 5rem) 1.25rem 3rem;
+}
+.commerces ul {
+  width: 100%;
+}
+.commerces ul:empty {
+  display: none;
+}
+.commerces li {
+  border-bottom: 1px solid var(--line);
+}
+.commerces li a {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 0.75rem;
+  color: var(--soft);
+  text-decoration: none;
+}
+.commerces li a:hover {
+  background: var(--canvas);
+}
+.commerces li svg {
+  flex: none;
+  color: var(--ink);
+  font-size: 1.75rem;
+}
+.commerces li span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.commerces li b {
+  color: var(--ink);
+  font-size: 1.125rem;
+}
+
 /* Vendeurs et sauvegarde, dans les réglages */
 .panel {
   display: grid;

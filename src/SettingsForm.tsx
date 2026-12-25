@@ -1,5 +1,6 @@
 import { ImageIcon, TrashIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
+import { localZone } from '../shared/dates.ts'
 import { BUSINESS_TYPES, CURRENCIES, type Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
@@ -7,6 +8,7 @@ import { input, parse, WORDS } from './format.ts'
 import { TYPE_ICONS } from './icons.ts'
 import { imageUrl, shrinkPhoto } from './images.ts'
 
+const zones = (current: string) => [...new Set([current, ...Intl.supportedValuesOf('timeZone')])].sort()
 const currencyName = new Intl.DisplayNames('fr', { type: 'currency' })
 
 type Props = { settings: Settings | null; locked: boolean; onSaved: () => Promise<void> }
@@ -49,6 +51,8 @@ export function SettingsForm({ settings: s, locked, onSaved }: Props) {
           taxId: field('taxId'),
           logo,
           currency: s && locked ? s.currency : field('currency'),
+          // Au premier réglage, celui de l'appareil : inutile de poser la question.
+          timeZone: s ? field('timeZone') : localZone(),
           defaultTax,
           footer: field('footer'),
         },
@@ -133,6 +137,19 @@ export function SettingsForm({ settings: s, locked, onSaved }: Props) {
           <small>Les prix sont saisis taxe comprise. Mettez 0 si vous n'êtes pas assujetti.</small>
         </label>
       </div>
+      {s && (
+        <label>
+          Fuseau horaire
+          <select name="timeZone" defaultValue={s.timeZone}>
+            {zones(s.timeZone).map((z) => (
+              <option key={z} value={z}>
+                {z.replaceAll('_', ' ')}
+              </option>
+            ))}
+          </select>
+          <small>Il décide du jour où une vente est comptée. Choisissez la ville la plus proche.</small>
+        </label>
+      )}
       <details open={!!s}>
         <summary>Ce qui s'imprime sur les factures</summary>
         <div className="form">

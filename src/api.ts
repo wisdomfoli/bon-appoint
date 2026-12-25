@@ -4,8 +4,12 @@ export class ApiError extends Error {
   shortages?: Shortage[]
 }
 
+/** Le commerce ouvert vient de l'adresse de la page : /commerces/3f9c… Vide sur « Mes commerces ». */
+export const commerceId = () => location.pathname.match(/^\/commerces\/([\w-]+)/)?.[1]
+export const apiUrl = (path: string) => `/api/commerces${commerceId() ? `/${commerceId()}` : ''}${path}`
+
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(apiUrl(path), {
     method,
     headers: { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),

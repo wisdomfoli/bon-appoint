@@ -1,31 +1,20 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import express from 'express'
 import helmet from 'helmet'
-import { createApi, localOnly } from './app.ts'
-import { openDb } from './db.ts'
+import { localOnly } from './app.ts'
+import { openCommerces } from './commerces.ts'
 
 const production = process.argv.includes('--production')
 if (production) process.env.NODE_ENV = 'production'
 
 const dir = resolve(process.env.CAISSE_DATA ?? 'data')
 const port = Number(process.env.PORT ?? 4300)
-const backups = join(dir, 'sauvegardes')
-mkdirSync(backups, { recursive: true })
-const db = openDb(join(dir, 'caisse.db'))
+const commerces = openCommerces(dir)
 
-// shortcut: ces copies restent sur le même disque ; pour une copie ailleurs, bouton « Télécharger une sauvegarde » des Réglages
-function backupToday() {
-  const file = join(backups, `caisse-${new Date().toLocaleDateString('sv')}.db`)
-  if (existsSync(file)) return
-  try {
-    db.prepare('VACUUM INTO ?').run(file)
-  } catch (err) {
-    console.error('Sauvegarde du jour impossible :', err)
-  }
-}
+// shortcut: ces copies restent sur le même disque, à remplacer par une copie chez un autre fournisseur au lot 6
+const backupToday = () => commerces.backup(new Date().toLocaleDateString('sv'))
 backupToday()
 setInterval(backupToday, 3_600_000)
 
@@ -34,10 +23,11 @@ const server = createServer(app)
 if (production) {
   // Servi en http sur localhost : pas de passage forcé en https.
   app.use(helmet({ strictTransportSecurity: false, contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } }))
-  app.use('/api', createApi(db))
+  app.use('/api/commerces', commerces.router)
   app.use(express.static('dist'))
+  app.get('/commerces/:id', (_req, res) => res.sendFile('index.html', { root: 'dist' }))
 } else {
-  app.use('/api', createApi(db))
+  app.use('/api/commerces', commerces.router)
   const { createServer: createVite } = await import('vite')
   const vite = await createVite({
     server: {

@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { examples } from '../server/examples.ts'
 import { BUSINESS_TYPES } from '../shared/types.ts'
 import { guessImage, IMAGES, imageUrl, initials } from './images.ts'
@@ -18,14 +18,16 @@ test("le nom d'un article suffit à lui trouver une image", () => {
 
 test("les articles d'exemple ont tous une image", () => {
   for (const type of BUSINESS_TYPES)
-    for (const item of examples({ type, name: '', address: '', phone: '', taxId: '', logo: '', currency: 'XOF', defaultTax: 0, footer: '' }))
+    for (const item of examples({ type, name: '', address: '', phone: '', taxId: '', logo: '', currency: 'XOF', timeZone: 'UTC', defaultTax: 0, footer: '' }))
       expect(imageUrl(item), item.name).toBeTruthy()
 })
 
 test("le choix de l'utilisateur passe avant le nom", () => {
   expect(imageUrl({ image: 'pizza', name: 'Riz' })).toContain('pizza')
   expect(imageUrl({ image: 'inconnue', name: 'Riz' })).toContain('riz')
-  expect(imageUrl({ image: 'photo-12', name: 'Riz' })).toBe('/api/photos/12')
+  vi.stubGlobal('location', { pathname: '/commerces/3f9c' })
+  expect(imageUrl({ image: 'photo-12', name: 'Riz' })).toBe('/api/commerces/3f9c/photos/12')
+  vi.unstubAllGlobals()
 })
 
 test('sans image, un article montre ses initiales', () => {

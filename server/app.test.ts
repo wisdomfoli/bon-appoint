@@ -34,7 +34,7 @@ const state = async () => (await call<State>('GET', '/state')).body
 const find = async (name: string) => (await state()).items.find((i) => i.name === name) as Item
 
 const settings = (type: BusinessType) => ({
-  type, name: 'Test', address: '', phone: '', taxId: '', logo: '', currency: 'XOF', defaultTax: 1800, footer: '',
+  type, name: 'Test', address: '', phone: '', taxId: '', logo: '', currency: 'XOF', timeZone: 'Africa/Lome', defaultTax: 1800, footer: '',
 })
 const open = (type: BusinessType) => call('PUT', '/settings', { settings: settings(type), examples: true })
 const payment = (lines: { itemId: number; qty: number }[], more = {}) => ({

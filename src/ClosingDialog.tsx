@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
-import type { Currency, NextClosing } from '../shared/types.ts'
+import type { NextClosing, Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
 import { Dialog } from './Dialog.tsx'
 import { dateTime, gap, input, money, moneyFactor, parse } from './format.ts'
 
-type Props = { currency: Currency; isManager: boolean; onSaved: () => Promise<void>; onClose: () => void }
+type Props = { settings: Settings; isManager: boolean; onSaved: () => Promise<void>; onClose: () => void }
 
-export function ClosingDialog({ currency, isManager, onSaved, onClose }: Props) {
+export function ClosingDialog({ settings, isManager, onSaved, onClose }: Props) {
+  const { currency, timeZone } = settings
   const factor = moneyFactor(currency)
   const fmt = (amount: number) => money(amount, currency)
   const [next, setNext] = useState<NextClosing | null>(null)
@@ -60,7 +61,7 @@ export function ClosingDialog({ currency, isManager, onSaved, onClose }: Props) 
         {next && (
           <>
             <p>
-              {next.since ? `Ventes depuis la clôture du ${dateTime(next.since)}.` : 'Première clôture : toutes les ventes faites jusqu’ici.'}
+              {next.since ? `Ventes depuis la clôture du ${dateTime(next.since, timeZone)}.` : 'Première clôture : toutes les ventes faites jusqu’ici.'}
             </p>
             {(isManager || !next.previousId) && (
               <label>

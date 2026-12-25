@@ -1,3 +1,5 @@
+import { apiUrl } from './api.ts'
+
 const files = import.meta.glob<string>('./images/*.webp', { eager: true, import: 'default', query: '?url' })
 
 /** Images livrées avec la caisse, et les mots qui les font choisir. La première règle qui correspond gagne. */
@@ -60,7 +62,7 @@ export function guessImage(name: string): string | undefined {
 /** La photo de l'utilisateur ou l'image choisie, sinon celle que le nom évoque. */
 export function imageUrl({ image, name }: { image: string; name: string }): string | undefined {
   if (image.startsWith('data:')) return image
-  if (image.startsWith('photo-')) return `/api/photos/${image.slice(6)}`
+  if (image.startsWith('photo-')) return apiUrl(`/photos/${image.slice(6)}`)
   return url(image) ?? url(guessImage(name) ?? '')
 }
 

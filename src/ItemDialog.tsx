@@ -278,7 +278,7 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
             <tbody>
               {moves.map((m) => (
                 <tr key={m.id}>
-                  <td>{dateTime(m.createdAt)}</td>
+                  <td>{dateTime(m.createdAt, settings.timeZone)}</td>
                   <td>
                     {REASONS[m.reason]} {m.saleNumber} {m.note && <small>{m.note}</small>}
                   </td>

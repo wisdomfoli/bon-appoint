@@ -3,6 +3,7 @@ import flatpickr from 'flatpickr'
 import 'flatpickr/dist/flatpickr.min.css'
 import { French } from 'flatpickr/dist/l10n/fr.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { dayIn } from '../shared/dates.ts'
 import { PAYMENTS, type Closing, type Sale, type Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
@@ -13,12 +14,14 @@ import { dateTime, dayTime, gap, isoDay, money, PAYMENT_NAMES, periodOf, PERIODS
 import { PAYMENT_ICONS } from './icons.ts'
 import { Invoice } from './Invoice.tsx'
 
-const longDay = (day: string) => new Date(`${day}T12:00`).toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' })
+const today = (timeZone: string) => dayIn(timeZone)(new Date().toISOString())
+const noon = (day: string) => new Date(`${day}T12:00`)
+const longDay = (day: string) => noon(day).toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' })
 
 type Props = { settings: Settings; refresh: (done?: string) => Promise<void>; isManager: boolean }
 
 export function Sales({ settings, refresh, isManager }: Props) {
-  const [day, setDay] = useState(() => isoDay(new Date()))
+  const [day, setDay] = useState(() => today(settings.timeZone))
   const [period, setPeriod] = useState<keyof typeof PERIODS>('jour')
   const { from, to } = periodOf(period, day)
   const [closings, setClosings] = useState<Closing[]>([])
@@ -46,21 +49,22 @@ export function Sales({ settings, refresh, isManager }: Props) {
   }, [from, to])
   useEffect(() => void load(), [load])
 
+  const { timeZone } = settings
   const dayRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
     const picker = flatpickr(dayRef.current!, {
       locale: French,
       dateFormat: 'l j F Y',
-      defaultDate: 'today',
-      maxDate: 'today',
+      defaultDate: noon(today(timeZone)),
+      maxDate: noon(today(timeZone)),
       monthSelectorType: 'static',
       disableMobile: true,
       // La caisse peut rester ouverte après minuit.
-      onOpen: (_dates, _text, self) => self.set('maxDate', 'today'),
+      onOpen: (_dates, _text, self) => self.set('maxDate', noon(today(timeZone))),
       onChange: ([date]) => date && setDay(isoDay(date)),
     })
     return () => picker.destroy()
-  }, [])
+  }, [timeZone])
 
   const close = () => {
     setSelected(null)
@@ -178,7 +182,7 @@ export function Sales({ settings, refresh, isManager }: Props) {
                       </button>
                       {s.refundedBy && <small> annulée</small>}
                     </td>
-                    <td className="extra">{period === 'jour' ? time(s.paidAt) : dayTime(s.paidAt)}</td>
+                    <td className="extra">{period === 'jour' ? time(s.paidAt, timeZone) : dayTime(s.paidAt, timeZone)}</td>
                     <td>
                       {s.customer || s.label} {s.seller && <small className="by">par {s.seller}</small>}
                     </td>
@@ -210,7 +214,7 @@ export function Sales({ settings, refresh, isManager }: Props) {
                   return (
                     <tr key={c.id}>
                       <td>
-                        {dateTime(c.closedAt)} {c.seller && <small>par {c.seller}</small>}{' '}
+                        {dateTime(c.closedAt, timeZone)} {c.seller && <small>par {c.seller}</small>}{' '}
                         {c.counted > c.kept && <small>{fmt(c.counted - c.kept)} retirés</small>} {c.note && <small>« {c.note} »</small>}
                       </td>
                       <td className="num extra">{fmt(c.opening + c.cash)}</td>
@@ -228,7 +232,7 @@ export function Sales({ settings, refresh, isManager }: Props) {
       )}
       {closing && (
         <ClosingDialog
-          currency={settings.currency}
+          settings={settings}
           isManager={isManager}
           onSaved={async () => {
             await Promise.all([load(), refresh('Clôture enregistrée.')])

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { z } from 'zod'
+import { dayIn } from '../shared/dates.ts'
 import { BUSINESS_TYPES, CURRENCIES, PAYMENTS, ROLES, STOCK_ACTIONS, type Seller } from '../shared/types.ts'
 import type { Db } from './db.ts'
 import * as staff from './sellers.ts'
@@ -21,6 +22,14 @@ const tax = z.int().min(0).max(10_000)
 const PHOTO = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/
 const image = text(400_000).refine((v) => v.length <= 30 || PHOTO.test(v), 'Cette image est illisible.')
 
+const timeZone = text(60).refine((v) => {
+  try {
+    return !!new Intl.DateTimeFormat('fr', { timeZone: v })
+  } catch {
+    return false
+  }
+}, 'Ce fuseau horaire est inconnu.')
+
 const settingsBody = z.object({
   type: z.enum(BUSINESS_TYPES),
   name: required(80, 'Donnez un nom à votre commerce.'),
@@ -29,6 +38,7 @@ const settingsBody = z.object({
   taxId: text(60),
   logo: image,
   currency: z.enum(CURRENCIES),
+  timeZone,
   defaultTax: tax,
   footer: text(300),
 })
@@ -99,7 +109,7 @@ export const localOnly: RequestHandler = (req, res, next) => {
   else res.status(403).json({ error: 'Accès réservé à cet ordinateur.' })
 }
 
-const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+export const onError: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof shop.ShopError) res.status(err.status).json({ error: err.message, shortages: err.shortages })
   else if (err instanceof z.ZodError) res.status(400).json({ error: err.issues[0].message })
   else if (err.type?.startsWith('entity.')) res.status(400).json({ error: 'Requête illisible.' })
@@ -114,7 +124,7 @@ export function createApi(db: Db) {
   const sessions = staff.createSessions(db)
   const token = (req: express.Request) => req.headers.cookie?.match(/(?:^|; )caisse=([0-9a-f]{64})/)?.[1] ?? ''
   const signIn = (res: express.Response, value: string) =>
-    res.cookie('caisse', value, { httpOnly: true, sameSite: 'strict', path: '/api' })
+    res.cookie('caisse', value, { httpOnly: true, sameSite: 'strict', path: res.req.baseUrl })
   const seller = (res: express.Response) => (res.locals.me as Seller | null)?.name ?? ''
   const isManager = (res: express.Response) => !res.locals.sellers.length || res.locals.me?.role === 'gerant'
   const manager: RequestHandler = (_req, res, next) => {
@@ -187,7 +197,7 @@ export function createApi(db: Db) {
     try {
       const file = join(dir, 'caisse.db')
       db.prepare('VACUUM INTO ?').run(file)
-      res.download(file, `caisse-${new Date().toLocaleDateString('sv')}.db`, (err) => {
+      res.download(file, `caisse-${dayIn(shop.zone(db))(new Date().toISOString())}.db`, (err) => {
         clean()
         if (err && !res.headersSent) next(err)
       })

@@ -1,3 +1,4 @@
+import { dayIn, localZone } from '../shared/dates.ts'
 import { priceOrder } from '../shared/money.ts'
 import type {
   CartLine,
@@ -39,10 +40,20 @@ const now = () => new Date().toISOString()
 
 // --- Lecture ---
 
+// Les réglages et factures d'une version plus ancienne n'ont ni logo ni fuseau : c'était celui de l'ordinateur.
+const OLDER = { logo: '', timeZone: localZone() }
+
 export function getSettings(db: Db): Settings | null {
   const row = one<{ json: string }>(db, 'SELECT json FROM settings')
-  // Les réglages et factures d'une version plus ancienne n'ont pas de logo.
-  return row ? { logo: '', ...JSON.parse(row.json) } : null
+  return row ? { ...OLDER, ...JSON.parse(row.json) } : null
+}
+export const zone = (db: Db) => getSettings(db)?.timeZone ?? OLDER.timeZone
+
+// Les dates sont en temps universel : la requête prend un jour de marge, `within` garde les jours exacts du commerce.
+const near = (column: string) => `${column} >= date(?, '-1 day') AND ${column} < date(?, '+2 days')`
+function within(db: Db, from: string, to: string) {
+  const day = dayIn(zone(db))
+  return (iso: string) => day(iso) >= from && day(iso) <= to
 }
 
 export function getItems(db: Db): Item[] {
@@ -86,7 +97,7 @@ function toSale(db: Db, row: Omit<Sale, 'issuer' | 'lines'> & { issuer: string }
     'SELECT name, unit, qty, price, tax, discount, share, total FROM sale_lines WHERE saleId = ? ORDER BY id',
     row.id,
   )
-  return { ...row, issuer: { logo: '', ...JSON.parse(row.issuer) }, lines }
+  return { ...row, issuer: { ...OLDER, ...JSON.parse(row.issuer) }, lines }
 }
 
 export function getSale(db: Db, id: number): Sale {
@@ -97,12 +108,10 @@ export function getSale(db: Db, id: number): Sale {
 
 /** Ventes du premier au dernier jour, compris. */
 export function getSales(db: Db, from: string, to: string): Sale[] {
-  return all<Parameters<typeof toSale>[1]>(
-    db,
-    `${SALE} WHERE date(s.paidAt, 'localtime') BETWEEN ? AND ? ORDER BY s.id DESC`,
-    from,
-    to,
-  ).map((r) => toSale(db, r))
+  const kept = within(db, from, to)
+  return all<Parameters<typeof toSale>[1]>(db, `${SALE} WHERE ${near('s.paidAt')} ORDER BY s.id DESC`, from, to)
+    .filter((r) => kept(r.paidAt))
+    .map((r) => toSale(db, r))
 }
 
 export function getMoves(db: Db, itemId: number): StockMove[] {
@@ -290,7 +299,7 @@ export function deleteOrder(db: Db, id: number) {
 }
 
 function nextNumber(db: Db, kind: Sale['kind']) {
-  const prefix = `${kind === 'facture' ? 'F' : 'A'}-${new Date().getFullYear()}-`
+  const prefix = `${kind === 'facture' ? 'F' : 'A'}-${dayIn(zone(db))(now()).slice(0, 4)}-`
   const { last } = one<{ last: number }>(
     db,
     'SELECT coalesce(max(CAST(substr(number, ?) AS INTEGER)), 0) AS last FROM sales WHERE number LIKE ?',
@@ -446,11 +455,13 @@ export function closeTill(db: Db, input: ClosingInput, seller: string, isManager
   })
 }
 
-export const getClosings = (db: Db, from: string, to: string) =>
-  all<Closing>(
+export function getClosings(db: Db, from: string, to: string): Closing[] {
+  const kept = within(db, from, to)
+  return all<Closing>(
     db,
     `SELECT id, closedAt, opening, cash, counted, kept, note, seller FROM closings
-     WHERE date(closedAt, 'localtime') BETWEEN ? AND ? ORDER BY id DESC`,
+     WHERE ${near('closedAt')} ORDER BY id DESC`,
     from,
     to,
-  )
+  ).filter((c) => kept(c.closedAt))
+}

@@ -22,10 +22,12 @@ export function parse(text: FormDataEntryValue | null, factor: number): number |
 }
 export const input = (value: number, factor: number) => String(value / factor).replace('.', ',')
 
-export const dateTime = (iso: string) => new Date(iso).toLocaleString('fr', { dateStyle: 'short', timeStyle: 'short' })
-export const dayTime = (iso: string) =>
-  new Date(iso).toLocaleString('fr', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-export const time = (iso: string) => new Date(iso).toLocaleTimeString('fr', { timeStyle: 'short' })
+// L'heure affichée est celle du commerce, même si on le regarde depuis un autre pays.
+export const dateTime = (iso: string, timeZone: string) =>
+  new Date(iso).toLocaleString('fr', { timeZone, dateStyle: 'short', timeStyle: 'short' })
+export const dayTime = (iso: string, timeZone: string) =>
+  new Date(iso).toLocaleString('fr', { timeZone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+export const time = (iso: string, timeZone: string) => new Date(iso).toLocaleTimeString('fr', { timeZone, timeStyle: 'short' })
 
 export const discountText = (d: Discount, currency: Currency) => (d.kind === 'percent' ? percent(d.value) : money(d.value, currency))
 /** Écart entre les espèces comptées et attendues. */

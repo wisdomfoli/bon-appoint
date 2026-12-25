@@ -13,11 +13,12 @@ export function salesCsv(sales: Sale[]): string {
     const amount = (value: number) => input(value, moneyFactor(s.issuer.currency))
     const net = taxBreakdown(s.lines).reduce((sum, t) => sum + t.net, 0)
     const paidAt = new Date(s.paidAt)
+    const { timeZone } = s.issuer
     return [
       s.number,
       s.kind === 'avoir' ? 'Avoir' : 'Facture',
-      paidAt.toLocaleDateString('fr'),
-      paidAt.toLocaleTimeString('fr', { timeStyle: 'short' }),
+      paidAt.toLocaleDateString('fr', { timeZone }),
+      paidAt.toLocaleTimeString('fr', { timeZone, timeStyle: 'short' }),
       cell(s.customer || s.label),
       cell(s.seller),
       PAYMENT_NAMES[s.payment],

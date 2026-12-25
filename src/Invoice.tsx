@@ -28,7 +28,7 @@ function Paper({ sale, format }: { sale: Sale; format: Format }) {
             {sale.kind === 'avoir' ? 'Avoir' : 'Facture'} {sale.number}
           </b>
         </p>
-        <p>{dateTime(sale.paidAt)}</p>
+        <p>{dateTime(sale.paidAt, issuer.timeZone)}</p>
         {sale.refundOf && <p>Annule la facture {sale.refundOf}</p>}
         {sale.refundedBy && <p>Annulée par l'avoir {sale.refundedBy}</p>}
         {sale.note && <p>Motif : {sale.note}</p>}

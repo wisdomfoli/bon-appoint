@@ -21,6 +21,8 @@ export type Settings = {
   /** « photo-12 », ou vide. À l'envoi, un nouveau logo arrive en « data:image/jpeg ». */
   logo: string
   currency: Currency
+  /** « Africa/Lome » : décide du jour d'une vente et de l'année d'une facture. */
+  timeZone: string
   defaultTax: number
   footer: string
 }
@@ -112,5 +114,8 @@ export type Closing = {
   note: string
   seller: string
 }
+
+/** `type` est vide tant que le commerce n'est pas réglé. */
+export type CommerceSummary = { id: string; name: string; type: BusinessType | null }
 
 export type Shortage = { name: string; unit: string; stock: number; needed: number }

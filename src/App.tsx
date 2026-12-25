@@ -1,8 +1,9 @@
-import { ChartBarIcon, CheckCircleIcon, DownloadSimpleIcon, GearSixIcon, PackageIcon, QuestionIcon, ShoppingCartIcon, type Icon } from '@phosphor-icons/react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { ChartBarIcon, CheckCircleIcon, DownloadSimpleIcon, GearSixIcon, PackageIcon, QuestionIcon, ShoppingCartIcon, StorefrontIcon, type Icon } from '@phosphor-icons/react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { CartLine, Discount, State } from '../shared/types.ts'
 import welcome from './accueil.webp'
-import { api, message } from './api.ts'
+import { api, apiUrl, message } from './api.ts'
+import { ConfirmDialog } from './Dialog.tsx'
 import { Help } from './Help.tsx'
 import { TYPE_ICONS } from './icons.ts'
 import { imageUrl } from './images.ts'
@@ -49,6 +50,7 @@ export function App() {
   const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>('caisse')
   const [cart, setCart] = useState(EMPTY_CART)
+  const [leaving, setLeaving] = useState(false)
   const [notice, setNotice] = useState<{ text: string } | null>(null)
 
   /** Relit les données. `done` confirme à l'écran ce qui vient d'être enregistré. */
@@ -96,7 +98,12 @@ export function App() {
         <p className="error" role="alert">
           {error}
         </p>
-        <button onClick={() => refresh()}>Réessayer</button>
+        <div className="actions">
+          <button onClick={() => refresh()}>Réessayer</button>
+          <a className="button" href="/">
+            Mes commerces
+          </a>
+        </div>
       </main>
     ) : null
 
@@ -125,13 +132,22 @@ export function App() {
   const isManager = me?.role !== 'vendeur'
   const tabs = Object.entries(TABS).filter(([key]) => isManager || (key !== 'stock' && key !== 'reglages'))
   const shown = tabs.some(([key]) => key === tab) ? tab : 'caisse'
+  // Ouvrir la liste recharge la page : une commande en cours serait perdue.
+  const leave = (e: MouseEvent) => {
+    if (!cart.dirty || !cart.lines.length) return
+    e.preventDefault()
+    setLeaving(true)
+  }
   const ShopIcon = TYPE_ICONS[settings.type]
   return (
     <div className="app">
       <nav className="rail" aria-label="Écrans">
-        <span className={settings.logo ? 'logo own' : 'logo'}>
+        <a
+          className={settings.logo ? 'logo own' : 'logo'}
+          {...(isManager && { href: '/', title: 'Mes commerces', 'aria-label': 'Mes commerces', onClick: leave })}
+        >
           {settings.logo ? <img src={imageUrl({ image: settings.logo, name: '' })} alt="" /> : <ShopIcon aria-hidden />}
-        </span>
+        </a>
         {tabs.map(([key, [name, TabIcon]]) => (
           <button key={key} aria-current={shown === key ? 'page' : undefined} onClick={() => setTab(key as Tab)}>
             <TabIcon weight={shown === key ? 'fill' : 'regular'} aria-hidden />
@@ -150,7 +166,12 @@ export function App() {
       {shown === 'ventes' && <Sales {...{ settings, refresh, isManager }} />}
       {shown === 'reglages' && (
         <main className="page narrow">
-          <h1>Réglages</h1>
+          <header className="head">
+            <h1>Réglages</h1>
+            <a className="button" href="/" onClick={leave}>
+              <StorefrontIcon aria-hidden /> Mes commerces
+            </a>
+          </header>
           <SettingsForm settings={settings} locked={items.length > 0} onSaved={() => refresh('Réglages enregistrés.')} />
           <Sellers {...{ sellers, refresh }} />
           <section className="panel">
@@ -159,11 +180,20 @@ export function App() {
               Un seul fichier contient vos articles, vos ventes et vos réglages. Gardez-en une copie ailleurs que sur cet
               ordinateur, en lieu sûr : il contient aussi les noms de vos clients.
             </p>
-            <a className="button" href="/api/backup" download>
+            <a className="button" href={apiUrl('/backup')} download>
               <DownloadSimpleIcon aria-hidden /> Télécharger une sauvegarde
             </a>
           </section>
         </main>
+      )}
+      {leaving && (
+        <ConfirmDialog
+          title={`Quitter ${settings.name} ?`}
+          text="La commande en cours n'est pas encore gardée. Elle sera perdue."
+          action="Quitter"
+          onConfirm={() => location.assign('/')}
+          onClose={() => setLeaving(false)}
+        />
       )}
       {shown === 'aide' && <Help type={settings.type} onStart={() => setTab('caisse')} />}
     </div>

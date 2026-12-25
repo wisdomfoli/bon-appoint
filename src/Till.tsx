@@ -141,7 +141,7 @@ export function Till({ settings, items, orders, cart, setCart, refresh, me, isMa
         <header className="top">
           <div>
             <h1>{settings.name}</h1>
-            <p>{new Date().toLocaleDateString('fr', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+            <p>{new Date().toLocaleDateString('fr', { timeZone: settings.timeZone, weekday: 'long', day: 'numeric', month: 'long' })}</p>
             {me && (
               <button
                 className="quiet who"

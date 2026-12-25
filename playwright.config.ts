@@ -14,7 +14,7 @@ export default defineConfig({
   webServer: {
     // Écrit pour marcher aussi dans l'invite de commandes Windows.
     command: `node -e "fs.rmSync('${data}', { recursive: true, force: true })" && npm start`,
-    url: `http://localhost:${port}/api/state`,
+    url: `http://localhost:${port}/api/commerces`,
     env: { PORT: port, CAISSE_DATA: data },
   },
 })

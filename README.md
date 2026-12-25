@@ -1,6 +1,6 @@
 # Bon Appoint
 
-Caisse, facturation et stock pour un petit commerce, sur un seul ordinateur. Au premier lancement, on choisit le type de commerce :
+Caisse, facturation et stock pour un ou plusieurs commerces, sur un seul ordinateur. « Mes commerces » les liste. À l'ajout, on choisit le type :
 
 - **Boutique** : vente au comptoir, code-barres, vente au poids.
 - **Restaurant** : tables ouvertes, et chaque plat vendu retire ses ingrédients du stock.
@@ -28,21 +28,24 @@ Un double-clic sur `Caisse.command` (Mac) ou `Caisse.bat` (Windows 10 ou plus r�
 | `npm test` | Tests : calculs, ventes, stock, avoirs |
 | `npm run test:e2e` | Parcours complet dans Google Chrome, sur une base d'essai |
 | `npm run typecheck`, `npm run lint` | Vérifications du code, lancées aussi avant chaque commit |
-| `npm run codes:effacer` | Retire tous les vendeurs, si le gérant a oublié son code |
+| `npm run codes:effacer -- "Nom"` | Retire tous les vendeurs d'un commerce, si le gérant a oublié son code |
 
 Variables facultatives : `PORT` (4300 par défaut) et `CAISSE_DATA` (dossier des données, `data` par défaut).
 
 ## Données et sauvegardes
 
-Tout est dans `data/caisse.db`, photos et logo compris. Une copie datée est créée chaque jour dans `data/sauvegardes`. Ces copies sont sur le même disque : dans Réglages, « Télécharger une sauvegarde » donne un fichier à garder sur une clé ou dans le cloud.
+Chaque commerce a son fichier dans `data/commerces`, photos et logo compris. `data/comptes.db` contient la liste des commerces. Une copie datée de l'ensemble est créée chaque jour dans `data/sauvegardes`. Ces copies sont sur le même disque : dans Réglages, « Télécharger une sauvegarde » donne un fichier à garder sur une clé ou dans le cloud.
 
-Pour restaurer : arrêter la caisse, supprimer `caisse.db-wal` et `caisse.db-shm`, remplacer `caisse.db` par la copie choisie, relancer.
+Pour restaurer un commerce : arrêter la caisse, supprimer les fichiers `-wal` et `-shm` qui portent son numéro, remplacer son fichier `.db` par la copie du même nom, relancer.
+
+Une base `data/caisse.db` d'une version précédente n'est pas encore reprise. Elle n'est ni lue ni modifiée.
 
 ## Règles de calcul
 
 - Les prix sont saisis taxe comprise. La TVA est extraite par taux sur le total.
 - Les montants sont des entiers (centimes ou francs), les quantités des millièmes d'unité.
 - Une remise sur le total est répartie entre les lignes, pour que la TVA porte sur le montant payé.
+- Le jour d'une vente et l'année d'une facture suivent le fuseau horaire du commerce.
 - Une facture ne s'efface pas. L'annuler crée un avoir.
 - La clôture compare les espèces comptées aux ventes en espèces depuis la clôture précédente, avoirs déduits.
 - Un article jamais vendu peut être supprimé. Un article déjà vendu s'archive.
