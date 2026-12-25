@@ -184,6 +184,7 @@ export function Sales({ settings, customers, drawers, refresh, isManager }: Prop
                         {s.number}
                       </button>
                       {s.refundedBy && <small> {isCancelled(s) ? 'annulée' : 'retour partiel'}</small>}
+                      {isManager && s.kind === 'facture' && s.note && <small> à vérifier</small>}
                     </td>
                     <td className="extra">{period === 'jour' ? time(s.paidAt, timeZone) : dayTime(s.paidAt, timeZone)}</td>
                     <td>
@@ -251,6 +252,9 @@ export function Sales({ settings, customers, drawers, refresh, isManager }: Prop
       )}
       {selected && (
         <Dialog title={`${selected.kind === 'avoir' ? 'Avoir' : 'Facture'} ${selected.number}`} onClose={close}>
+          {isManager && selected.kind === 'facture' && selected.note && (
+            <p className="error">À vérifier, vente faite sans connexion. {selected.note}</p>
+          )}
           <Invoice key={selected.id} sale={selected}>
             {isManager && selected.kind === 'facture' && !isCancelled(selected) && !cancelling && (
               <button className="quiet danger" onClick={() => setCancelling(true)}>

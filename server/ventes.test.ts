@@ -149,8 +149,11 @@ describe('vente sans connexion', () => {
     const sale = shop.pay(db, input, 'Afi')
     expect(sale).toMatchObject({ total: 15000, seller: 'Koffi', offline: '3F9C2A10', paidAt: input.offline.paidAt })
     expect(shop.pay(db, input).number).toBe(sale.number)
+    expect(sale.note).toBe('Vente au nom de Koffi, envoyée par Afi. Prix différent du stock : Savon.')
+    const honest = { ...input, requestId: randomUUID(), lines: [{ itemId: item('Savon').id, qty: 1000, sold: { ...sold, price: 350 } }] }
+    expect(shop.pay(db, honest, 'Koffi').note).toBe('')
     // La marchandise est partie : le stock passe sous zéro au lieu de refuser la vente.
-    expect(item('Savon').stock).toBe(-10000)
+    expect(item('Savon').stock).toBe(-11000)
   })
   test("un article supprimé entre-temps, ou une horloge fausse, ne perdent pas la vente", () => {
     const { id } = item('Savon')

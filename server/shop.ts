@@ -414,6 +414,15 @@ function offlineItems(db: Db, lines: SoldLine[]) {
   })
 }
 
+/** Le nom et les prix d'une vente hors connexion viennent de l'appareil. Ce qui diffère d'ici est gardé pour le gérant. */
+function toCheck(offline: { seller: string }, seller: string, sold: ReturnType<typeof offlineItems>) {
+  const changed = sold.filter(({ item, price, tax }) => item?.price !== price || item.tax !== tax).map((l) => l.name)
+  return [
+    offline.seller !== seller && `Vente au nom de ${offline.seller || 'personne'}, envoyée ${seller ? `par ${seller}` : 'sans code vendeur'}.`,
+    changed.length > 0 && `Prix différent du stock : ${changed.join(', ')}.`,
+  ].filter(Boolean).join(' ')
+}
+
 /** Ce que chaque ligne retire du stock : l'article lui-même, ou les ingrédients de sa recette. */
 function usedBy(item: Item | undefined, qty: number): LineInput[] {
   if (item?.recipe.length) return item.recipe.map((r) => ({ itemId: r.ingredientId, qty: Math.round((r.qty * qty) / 1000) }))
@@ -467,7 +476,7 @@ export function pay(db: Db, input: PayInput, seller = ''): Sale {
 
     const { id, lineIds } = insertSale(db, {
       requestId: input.requestId, kind: 'facture', label: input.label, customer: input.customer, payments, received: total + change, total,
-      note: '', seller: offline?.seller ?? seller, issuer, refundOf: null, offline: offline?.ref ?? '',
+      note: offline ? toCheck(offline, seller, sold) : '', seller: offline?.seller ?? seller, issuer, refundOf: null, offline: offline?.ref ?? '',
       paidAt: offline ? trustedDate(offline.paidAt) : now(),
       customerId: onCredit ? customerNamed(db, input.customer) : null,
       drawerId: payments.some((p) => p.method === 'especes') ? cashDrawer(db, input.drawerId, !!offline) : null,

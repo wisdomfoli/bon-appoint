@@ -35,7 +35,7 @@ function Paper({ sale, format }: { sale: Sale; format: Format }) {
         <p>{dateTime(sale.paidAt, issuer.timeZone)}</p>
         {sale.refundOf && <p>Sur la facture {sale.refundOf}</p>}
         {sale.refundedBy && <p>{isCancelled(sale) ? 'Annulée par' : 'Retour partiel :'} {sale.refundedBy}</p>}
-        {sale.note && <p>Motif : {sale.note}</p>}
+        {sale.kind === 'avoir' && sale.note && <p>Motif : {sale.note}</p>}
         {sale.seller && <p>Servi par {sale.seller}</p>}
         {sale.customer && <p>Client : {sale.customer}</p>}
         {sale.label && sale.label !== sale.customer && <p>{sale.label}</p>}

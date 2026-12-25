@@ -858,10 +858,10 @@ p.total {
   flex-basis: 15rem;
 }
 .day .mark {
-  width: 1.15rem;
-  height: 1.15rem;
+  width: auto;
+  height: 1.25rem;
+  margin-block: -0.1rem;
   border-radius: 4px;
-  font-size: 0.75rem;
 }
 .day small {
   grid-column: 1 / -1;
@@ -1131,15 +1131,12 @@ legend {
   font-size: 1.5rem;
 }
 .mark {
-  display: grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: auto;
+  height: 2rem;
   border-radius: 6px;
-  background: var(--ink);
-  color: #fff;
-  font-size: 0.875rem;
-  font-weight: 600;
+}
+.choices svg {
+  height: 2rem;
 }
 .paid.waiting {
   color: inherit;

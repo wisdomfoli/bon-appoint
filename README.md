@@ -70,7 +70,9 @@ L'original est ouvert en lecture seule. Articles, stock, factures, clôtures, ph
 
 ## Vendre sans connexion
 
-Une caisse déjà ouverte sur un appareil s'y rouvre sans connexion et continue d'encaisser. Chaque vente reste dans le navigateur avec ses prix du moment et un numéro de ticket provisoire. Elle part au retour de la connexion et reçoit alors son numéro de facture. Une vente envoyée deux fois n'est comptée qu'une fois.
+Une caisse déjà ouverte sur un appareil s'y rouvre sans connexion et continue d'encaisser. Chaque vente reste dans le navigateur avec ses prix du moment et un numéro de ticket provisoire. Elle part au retour de la connexion et reçoit alors son numéro de facture. Une vente envoyée deux fois n'est comptée qu'une fois. Si elle est envoyée par un autre vendeur, ou à un prix différent du stock, le gérant la voit « à vérifier » dans Ventes.
+
+Une caisse rouverte sans connexion n'a que les droits d'un vendeur. S'il y a des codes, elle se verrouille 16 heures après le dernier échange avec le serveur, et il faut alors la connexion pour l'ouvrir.
 
 Sans connexion, on ne peut pas mettre une commande en attente, taper un code vendeur, voir les ventes ni clôturer. Le stock affiché ne baisse pas, et peut passer sous zéro à l'envoi. Effacer les données du navigateur efface les ventes pas encore envoyées. Hors de `localhost`, le navigateur exige une adresse en `https`.
 

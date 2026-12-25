@@ -14,16 +14,24 @@ const stateKey = () => `etat-${commerceId()}`
 const saleKey = (p: Pending) => `vente-${commerceId()}-${p.body.requestId}`
 const keys = (prefix: string) => Object.keys(localStorage).filter((k) => k.startsWith(prefix))
 
-/** Dernier état reçu, pour rouvrir la caisse sans connexion. */
+// Aussi long que la session d'un vendeur sur le serveur.
+const SESSION = 16 * 3_600_000
+
+/** Dernier état reçu, pour rouvrir la caisse sans connexion. Jamais avec les droits d'un gérant : personne ne vérifie son code. */
 export function rememberState(state: State) {
+  const me = state.me && { ...state.me, role: 'vendeur' as const }
+  const items = state.items.map((i) => ({ ...i, cost: null }))
   try {
-    localStorage.setItem(stateKey(), JSON.stringify(state))
+    localStorage.setItem(stateKey(), JSON.stringify({ ...state, me, items, savedAt: Date.now() }))
   } catch {
     // Place insuffisante : la caisse marche, mais ne se rouvrira pas sans connexion.
     localStorage.removeItem(stateKey())
   }
 }
-export const lastState = (): State | null => JSON.parse(localStorage.getItem(stateKey()) ?? 'null')
+export function lastState(): State | null {
+  const saved: (State & { savedAt: number }) | null = JSON.parse(localStorage.getItem(stateKey()) ?? 'null')
+  return saved && Date.now() - saved.savedAt > SESSION ? { ...saved, me: null } : saved
+}
 /** Caisses déjà ouvertes sur cet appareil, à proposer quand la liste des commerces ne répond pas. */
 export const rememberedShops = () =>
   keys('etat-').flatMap((k) => {
