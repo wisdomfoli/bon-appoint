@@ -17,8 +17,10 @@ export function Root() {
       forgetStates()
       setRemoved(true)
     }
-    // Lien d'invitation ou de mot de passe collé dans un onglet déjà ouvert sur la même page.
-    const reload = () => location.reload()
+    // Lien d'invitation ou de mot de passe collé dans un onglet déjà ouvert sur la même page. Jamais en caisse : la commande serait perdue.
+    const reload = () => {
+      if (!commerceId()) location.reload()
+    }
     window.addEventListener('compte-deconnecte', signOut)
     window.addEventListener('appareil-retire', remove)
     window.addEventListener('hashchange', reload)

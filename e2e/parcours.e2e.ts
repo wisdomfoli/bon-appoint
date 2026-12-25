@@ -353,6 +353,12 @@ test('paiement partagé, crédit, retour partiel, bénéfice et deux tiroirs', a
   await page.getByRole('button', { name: 'Caisse', exact: true }).click()
   const savon = page.getByRole('region', { name: 'Articles' }).getByRole('button', { name: /Savon/ })
   for (let i = 0; i < 3; i++) await savon.click()
+  // Sur téléphone, aller à la commande ne recharge pas la page : la commande serait perdue.
+  await page.setViewportSize({ width: 375, height: 760 })
+  await page.getByRole('link', { name: /Voir la commande/ }).click()
+  await page.waitForTimeout(1000)
+  await expect(page.getByLabel('Quantité de Savon')).toHaveValue('3')
+  await page.setViewportSize({ width: 1280, height: 720 })
   await page.getByRole('button', { name: 'Encaisser' }).click()
   const pay = page.getByRole('dialog', { name: /Encaisser 1.050/ })
   await pay.getByRole('radio', { name: 'Partagé' }).check()
