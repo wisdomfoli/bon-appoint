@@ -1127,33 +1127,42 @@ summary + .form {
 
 /* Aide */
 .help {
+  max-width: 60rem;
+}
+.help section {
   display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 0.6rem 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
 }
-.help details {
-  border-bottom: 1px solid var(--line);
+.help h2 {
+  font-size: 1.0625rem;
+  line-height: 1.4;
 }
-.help summary {
-  padding-block: 0.9rem;
-  color: var(--ink);
+.help section > div {
+  max-width: 38rem;
+  color: var(--soft);
 }
 .help :is(ol, ul) {
   margin: 0;
   padding-left: 1.25rem;
   list-style: revert;
 }
-.help details > :not(summary) {
-  margin-bottom: 1rem;
-  color: var(--soft);
-}
-.help li + li {
-  margin-top: 0.4rem;
+.help :is(li + li, p + p) {
+  margin-top: 0.5rem;
 }
 .help b {
   color: var(--ink);
 }
 .help > button {
+  justify-self: start;
   min-height: 3rem;
-  margin-top: 1.5rem;
+}
+@media (max-width: 48rem) {
+  .help section {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Vendeurs et sauvegarde, dans les réglages */

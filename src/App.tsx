@@ -13,12 +13,13 @@ import { SettingsForm } from './SettingsForm.tsx'
 import { Stock } from './Stock.tsx'
 import { Till } from './Till.tsx'
 
-type Tab = 'caisse' | 'stock' | 'ventes' | 'reglages'
+type Tab = 'caisse' | 'stock' | 'ventes' | 'reglages' | 'aide'
 const TABS: Record<Tab, [name: string, icon: Icon]> = {
   caisse: ['Caisse', ShoppingCartIcon],
   stock: ['Stock', PackageIcon],
   ventes: ['Ventes', ChartBarIcon],
   reglages: ['Réglages', GearSixIcon],
+  aide: ['Aide', QuestionIcon],
 }
 
 export type Cart = { orderId?: number; label: string; lines: CartLine[]; discount?: Discount | null; dirty: boolean }
@@ -48,7 +49,6 @@ export function App() {
   const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>('caisse')
   const [cart, setCart] = useState(EMPTY_CART)
-  const [helping, setHelping] = useState(false)
   const [notice, setNotice] = useState<{ text: string } | null>(null)
 
   /** Relit les données. `done` confirme à l'écran ce qui vient d'être enregistré. */
@@ -80,6 +80,11 @@ export function App() {
     return () => clearTimeout(timer)
   }, [notice])
 
+  // Chaque écran s'ouvre en haut, même quand on quitte le bas d'une longue page.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [tab])
+
   if (!state)
     return error ? (
       <main className="page">
@@ -103,7 +108,7 @@ export function App() {
             locked={false}
             onSaved={async () => {
               await refresh()
-              setHelping(true)
+              setTab('aide')
             }}
           />
         </div>
@@ -113,7 +118,7 @@ export function App() {
   if (sellers.length && !me) return <Lock {...{ settings, sellers }} onOpen={refresh} />
 
   const isManager = me?.role !== 'vendeur'
-  const tabs = Object.entries(TABS).filter(([key]) => isManager || key === 'caisse' || key === 'ventes')
+  const tabs = Object.entries(TABS).filter(([key]) => isManager || (key !== 'stock' && key !== 'reglages'))
   const shown = tabs.some(([key]) => key === tab) ? tab : 'caisse'
   const ShopIcon = TYPE_ICONS[settings.type]
   return (
@@ -128,10 +133,6 @@ export function App() {
             {name}
           </button>
         ))}
-        <button aria-haspopup="dialog" onClick={() => setHelping(true)}>
-          <QuestionIcon aria-hidden />
-          Aide
-        </button>
       </nav>
       <Toast notice={notice} />
       {error && (
@@ -159,7 +160,7 @@ export function App() {
           </section>
         </main>
       )}
-      {helping && <Help type={settings.type} onClose={() => setHelping(false)} />}
+      {shown === 'aide' && <Help type={settings.type} onStart={() => setTab('caisse')} />}
     </div>
   )
 }

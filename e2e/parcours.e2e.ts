@@ -11,11 +11,9 @@ test('du premier lancement à l’avoir', async ({ page }) => {
   await page.getByLabel("Ajouter des articles d'exemple").check()
   await page.getByRole('button', { name: 'Ouvrir la caisse' }).click()
 
-  const help = page.getByRole('dialog', { name: 'Comment ça marche' })
-  await help.getByText('Suivre le stock').click()
-  await expect(help.getByText('ce qui est cassé')).toBeVisible()
-  await help.getByRole('button', { name: "J'ai compris" }).click()
-  await expect(help).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Comment ça marche' })).toBeVisible()
+  await expect(page.getByText('ce qui est cassé')).toBeVisible()
+  await page.getByRole('button', { name: 'Aller à la caisse' }).click()
 
   // Vider demande un accord.
   const savon = page.getByRole('region', { name: 'Articles' }).getByRole('button', { name: /Savon/ })
@@ -143,6 +141,9 @@ test('remise, clôture et codes vendeurs', async ({ page }) => {
   await page.getByRole('button', { name: 'Ouvrir la caisse' }).click()
   await expect(ticket.getByRole('listitem')).toHaveCount(1)
   await expect(page.getByRole('button', { name: 'Réglages' })).toBeHidden()
+  await page.getByRole('button', { name: 'Aide' }).click()
+  await expect(page.getByRole('heading', { name: 'Comment ça marche' })).toBeVisible()
+  await page.getByRole('button', { name: 'Aller à la caisse' }).click()
   await ticket.getByRole('button', { name: 'Encaisser' }).click()
   await page.getByRole('button', { name: 'Valider le paiement' }).click()
   await expect(page.getByText('Servi par Koffi')).toBeVisible()

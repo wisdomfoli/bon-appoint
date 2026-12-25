@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import type { BusinessType } from '../shared/types.ts'
-import { Dialog } from './Dialog.tsx'
 import { WORDS } from './format.ts'
 
 const ARTICLES: Record<BusinessType, string> = {
@@ -12,7 +11,7 @@ const ARTICLES: Record<BusinessType, string> = {
     'Une prestation n’a pas de stock : laissez « Suivre le stock » décoché. Cochez-le pour les produits que vous vendez en plus.',
 }
 
-export function Help({ type, onClose }: { type: BusinessType; onClose: () => void }) {
+export function Help({ type, onStart }: { type: BusinessType; onStart: () => void }) {
   const topics: [title: string, text: ReactNode][] = [
     [
       'Vendre',
@@ -97,18 +96,17 @@ export function Help({ type, onClose }: { type: BusinessType; onClose: () => voi
     ],
   ]
   return (
-    <Dialog title="Comment ça marche" onClose={onClose}>
-      <div className="help">
-        {topics.map(([title, text], i) => (
-          <details key={title} name="aide" open={i === 0}>
-            <summary>{title}</summary>
-            {text}
-          </details>
-        ))}
-        <button className="primary" onClick={onClose}>
-          J'ai compris
-        </button>
-      </div>
-    </Dialog>
+    <main className="page help">
+      <h1>Comment ça marche</h1>
+      {topics.map(([title, text]) => (
+        <section key={title}>
+          <h2>{title}</h2>
+          <div>{text}</div>
+        </section>
+      ))}
+      <button className="primary" onClick={onStart}>
+        Aller à la caisse
+      </button>
+    </main>
   )
 }
