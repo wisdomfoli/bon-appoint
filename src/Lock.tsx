@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import type { Seller, Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
@@ -6,8 +6,10 @@ import { WORDS } from './format.ts'
 import { TYPE_ICONS } from './icons.ts'
 import { imageUrl } from './images.ts'
 
+type Props = { settings: Settings; sellers: Seller[]; onOpen: () => Promise<void>; onLeave: (e: MouseEvent) => void }
+
 /** Écran affiché tant qu'aucun vendeur n'a donné son code. La commande en cours reste en attente derrière. */
-export function Lock({ settings, sellers, onOpen }: { settings: Settings; sellers: Seller[]; onOpen: () => Promise<void> }) {
+export function Lock({ settings, sellers, onOpen, onLeave }: Props) {
   const [id, setId] = useState(sellers.length === 1 ? sellers[0].id : 0)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -73,6 +75,9 @@ export function Lock({ settings, sellers, onOpen }: { settings: Settings; seller
         <BusyButton className="primary" busy={busy}>
           Ouvrir la caisse
         </BusyButton>
+        <a href="/" onClick={onLeave}>
+          Mes commerces
+        </a>
       </form>
     </main>
   )

@@ -19,6 +19,14 @@ npm start
 
 Ouvrir ensuite <http://localhost:4300>.
 
+Un compte se crée sur invitation. Cette commande donne le lien d'inscription, valable 7 jours et pour cette adresse seulement :
+
+```bash
+npm run inviter -- adresse@exemple.com
+```
+
+Les messages (confirmation d'adresse, mot de passe oublié) s'affichent dans le terminal du serveur : aucun service d'envoi n'est encore branché.
+
 Un double-clic sur `Caisse.command` (Mac) ou `Caisse.bat` (Windows 10 ou plus récent) fait tout cela et ouvre le navigateur. Gardez la fenêtre du terminal ouverte pendant la vente : la fermer arrête la caisse. Si l'ordinateur bloque le fichier parce qu'il vient d'internet, autorisez-le : sur Mac dans Réglages Système, Confidentialité et sécurité ; sur Windows avec « Informations complémentaires », puis « Exécuter quand même ».
 
 | Commande | Effet |
@@ -28,13 +36,14 @@ Un double-clic sur `Caisse.command` (Mac) ou `Caisse.bat` (Windows 10 ou plus r�
 | `npm test` | Tests : calculs, ventes, stock, avoirs |
 | `npm run test:e2e` | Parcours complet dans Google Chrome, sur une base d'essai |
 | `npm run typecheck`, `npm run lint` | Vérifications du code, lancées aussi avant chaque commit |
+| `npm run inviter -- adresse@exemple.com` | Donne un lien d'inscription |
 | `npm run codes:effacer -- "Nom"` | Retire tous les vendeurs d'un commerce, si le gérant a oublié son code |
 
 Variables facultatives : `PORT` (4300 par défaut) et `CAISSE_DATA` (dossier des données, `data` par défaut).
 
 ## Données et sauvegardes
 
-Chaque commerce a son fichier dans `data/commerces`, photos et logo compris. `data/comptes.db` contient la liste des commerces. Une copie datée de l'ensemble est créée chaque jour dans `data/sauvegardes`. Ces copies sont sur le même disque : dans Réglages, « Télécharger une sauvegarde » donne un fichier à garder sur une clé ou dans le cloud.
+Chaque commerce a son fichier dans `data/commerces`, photos et logo compris. `data/comptes.db` contient les comptes et la liste des commerces. `data/secret.key` signe les connexions : ne la partagez pas. Elle n'est pas dans les sauvegardes. Si elle manque, une autre est créée et chacun se reconnecte. Une copie datée de l'ensemble est créée chaque jour dans `data/sauvegardes`. Ces copies sont sur le même disque : dans Réglages, « Télécharger une sauvegarde » donne un fichier à garder sur une clé ou dans le cloud.
 
 Pour restaurer un commerce : arrêter la caisse, supprimer les fichiers `-wal` et `-shm` qui portent son numéro, remplacer son fichier `.db` par la copie du même nom, relancer.
 
@@ -54,6 +63,7 @@ Une base `data/caisse.db` d'une version précédente n'est pas encore reprise. E
 ## Limites
 
 - La caisse ne répond qu'à l'ordinateur sur lequel elle tourne.
+- Les vendeurs utilisent la caisse dans le navigateur où le propriétaire est connecté. Ils peuvent donc y ouvrir « Mes commerces ». Les appareils autorisés régleront ce point.
 - Les codes vendeurs sont facultatifs et règlent qui fait quoi à l'écran. Ils ne protègent pas les fichiers : une personne qui sait ouvrir un terminal sur cet ordinateur peut les effacer.
 - Le logiciel n'est certifié dans aucun pays. Vérifiez vos obligations avant de l'utiliser pour de vraies ventes.
 - « Mobile money » et « Carte » notent le moyen de paiement. Aucun paiement n'est déclenché.

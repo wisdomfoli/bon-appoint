@@ -2,7 +2,7 @@
 rem Double-clic sur Windows : lance la caisse et l'ouvre dans le navigateur.
 cd /d "%~dp0"
 if "%PORT%"=="" set PORT=4300
-curl -sf -o nul http://localhost:%PORT%/api/commerces
+curl -sf -o nul http://localhost:%PORT%/api/auth/ok
 if not errorlevel 1 (
   start "" http://localhost:%PORT%
   exit /b 0

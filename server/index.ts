@@ -3,15 +3,18 @@ import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 import express from 'express'
 import helmet from 'helmet'
+import { openAccounts } from './accounts.ts'
 import { localOnly } from './app.ts'
 import { openCommerces } from './commerces.ts'
+import { printMail } from './courrier.ts'
 
 const production = process.argv.includes('--production')
 if (production) process.env.NODE_ENV = 'production'
 
 const dir = resolve(process.env.CAISSE_DATA ?? 'data')
 const port = Number(process.env.PORT ?? 4300)
-const commerces = openCommerces(dir)
+const accounts = await openAccounts(dir, `http://localhost:${port}`, printMail)
+const commerces = openCommerces(dir, accounts.owner)
 
 // shortcut: ces copies restent sur le même disque, à remplacer par une copie chez un autre fournisseur au lot 6
 const backupToday = () => commerces.backup(new Date().toLocaleDateString('sv'))
@@ -23,10 +26,12 @@ const server = createServer(app)
 if (production) {
   // Servi en http sur localhost : pas de passage forcé en https.
   app.use(helmet({ strictTransportSecurity: false, contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } }))
+  app.use('/api/auth', accounts.router)
   app.use('/api/commerces', commerces.router)
   app.use(express.static('dist'))
-  app.get('/commerces/:id', (_req, res) => res.sendFile('index.html', { root: 'dist' }))
+  app.get(['/commerces/:id', '/inscription', '/mot-de-passe'], (_req, res) => res.sendFile('index.html', { root: 'dist' }))
 } else {
+  app.use('/api/auth', accounts.router)
   app.use('/api/commerces', commerces.router)
   const { createServer: createVite } = await import('vite')
   const vite = await createVite({

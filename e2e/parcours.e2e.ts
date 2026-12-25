@@ -1,8 +1,59 @@
+import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { data, port } from '../playwright.config.ts'
+
+const EMAIL = 'ama@essai.test'
+let password = 'mangue-verte-42'
+
+const lastLink = () => readFileSync(`${data}/journal.txt`, 'utf8').match(/http:\/\/localhost:\d+\/\S*(verify-email|mot-de-passe)\S+/g)?.at(-1) ?? ''
+async function signIn(page: Page) {
+  await page.goto('/')
+  await page.getByLabel('Adresse mail').fill(EMAIL)
+  await page.getByLabel('Mot de passe', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Se connecter' }).click()
+  await expect(page.getByRole('heading', { name: 'Mes commerces' })).toBeVisible()
+}
+
+test('invitation, inscription, confirmation et mot de passe oublié', async ({ page }) => {
+  await page.goto('/inscription')
+  await expect(page.getByRole('heading', { name: 'Il faut une invitation' })).toBeVisible()
+
+  const invite = execSync(`npm run -s inviter -- ${EMAIL}`, { env: { ...process.env, PORT: port, CAISSE_DATA: data }, encoding: 'utf8' })
+  await page.goto(invite.match(/http\S+/)![0])
+  await page.getByLabel('Adresse mail').fill('autre@essai.test')
+  await page.getByLabel('Choisissez un mot de passe').fill(password)
+  await page.getByRole('button', { name: 'Créer mon compte' }).click()
+  await expect(page.getByText('envoyée à une autre adresse')).toBeVisible()
+  await page.getByLabel('Adresse mail').fill(EMAIL)
+  await page.getByRole('button', { name: 'Créer mon compte' }).click()
+  await expect(page.getByRole('heading', { name: 'Regardez vos messages' })).toBeVisible()
+  await expect.poll(lastLink).toContain('verify-email')
+  await page.goto(lastLink())
+  await expect(page.getByText('Ajoutez votre premier commerce')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Se déconnecter' }).click()
+  await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click()
+  await page.getByLabel('Adresse mail').fill(EMAIL)
+  await page.getByRole('button', { name: 'Envoyer le lien' }).click()
+  await expect(page.getByText('un lien vient de partir')).toBeVisible()
+  await expect.poll(lastLink).toContain('mot-de-passe')
+  // Collé dans le même onglet, déjà sur cette page.
+  await page.evaluate((url) => location.assign(url), lastLink())
+  password = 'ananas-bien-mur-7'
+  await page.getByLabel('Choisissez un mot de passe').fill(password)
+  await page.getByRole('button', { name: 'Enregistrer ce mot de passe' }).click()
+  await page.getByRole('link', { name: 'Se connecter' }).click()
+
+  await page.getByLabel('Adresse mail').fill(EMAIL)
+  await page.getByLabel('Mot de passe', { exact: true }).fill('mangue-verte-42')
+  await page.getByRole('button', { name: 'Se connecter' }).click()
+  await expect(page.getByText('Adresse ou mot de passe faux.')).toBeVisible()
+  await signIn(page)
+})
 
 test('du premier lancement à l’avoir', async ({ page }) => {
-  await page.goto('/')
+  await signIn(page)
   await expect(page).toHaveTitle('Bon Appoint')
   await page.getByRole('button', { name: 'Ajouter un commerce' }).click()
   await page.getByRole('radio', { name: 'Boutique' }).check()
@@ -85,7 +136,7 @@ test('du premier lancement à l’avoir', async ({ page }) => {
 })
 
 test('remise, clôture et codes vendeurs', async ({ page }) => {
-  await page.goto('/')
+  await signIn(page)
   await page.getByRole('link', { name: 'Boutique Essai' }).click()
   const savon = page.getByRole('region', { name: 'Articles' }).getByRole('button', { name: /Savon/ })
   const ticket = page.getByRole('complementary', { name: 'Commande en cours' })
@@ -160,7 +211,7 @@ test('remise, clôture et codes vendeurs', async ({ page }) => {
 })
 
 test('un deuxième commerce a ses propres articles et vendeurs', async ({ page }) => {
-  await page.goto('/')
+  await signIn(page)
   // Un ajout abandonné ne laisse pas de commerce vide derrière lui.
   await page.getByRole('button', { name: 'Ajouter un commerce' }).click()
   await expect(page.getByRole('radio', { name: 'Restaurant' })).toBeVisible()
@@ -191,6 +242,8 @@ test('un deuxième commerce a ses propres articles et vendeurs', async ({ page }
   await expect(page.getByRole('listitem')).toHaveCount(2)
   await page.getByRole('link', { name: 'Boutique Essai' }).click()
   await expect(page.getByText('Qui est à la caisse ?')).toBeVisible()
+  await page.getByRole('link', { name: 'Mes commerces' }).click()
+  await expect(page.getByRole('listitem')).toHaveCount(2)
 
   await page.goto('/commerces/inconnu')
   await expect(page.getByText('Commerce introuvable.')).toBeVisible()

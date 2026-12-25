@@ -4,7 +4,7 @@ cd "$(dirname "$0")" || exit 1
 url="http://localhost:${PORT:-4300}"
 stop() { echo "$1"; read -r -p "Appuyez sur Entrée pour fermer."; exit 1; }
 
-if curl -sf "$url/api/commerces" >/dev/null; then open "$url"; exit; fi
+if curl -sf "$url/api/auth/ok" >/dev/null; then open "$url"; exit; fi
 command -v npm >/dev/null || stop "Node.js manque. Installez-le depuis https://nodejs.org, puis recommencez."
 if [ ! node_modules/.package-lock.json -nt package-lock.json ]; then
   echo "Installation, une minute environ..."

@@ -891,7 +891,8 @@ p.total {
   align-items: center;
   gap: 0.6rem;
 }
-.form > .primary {
+.form > .primary,
+.lock .primary {
   min-height: 3.5rem;
   font-size: 1.125rem;
 }
@@ -1174,11 +1175,16 @@ summary + .form {
   margin: 0 auto;
   padding: clamp(1.5rem, 8vh, 5rem) 1.25rem 3rem;
 }
-.commerces ul {
+.commerces :is(ul, .head) {
   width: 100%;
 }
 .commerces ul:empty {
   display: none;
+}
+@media (max-width: 40rem) {
+  .commerces .head .quiet {
+    margin-left: -1rem;
+  }
 }
 .commerces li {
   border-bottom: 1px solid var(--line);
@@ -1280,6 +1286,25 @@ summary + .form {
 }
 .lock header p {
   font-size: 1.125rem;
+}
+.lock .brand {
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 600;
+  line-height: 1.1;
+}
+.lock div.form h1 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+.lock form:not(.form) {
+  display: grid;
+  gap: 1.25rem;
+}
+.lock .form a:not(.button) {
+  justify-self: start;
+  padding: 0.35rem 0;
+  color: var(--green);
+  font-weight: 600;
 }
 .lock .form {
   align-content: center;

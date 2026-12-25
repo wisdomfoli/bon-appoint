@@ -1,50 +1,25 @@
-import type { AddressInfo } from 'node:net'
-import type { Server } from 'node:http'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import express from 'express'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { CommerceSummary, Sale, State } from '../shared/types.ts'
-import { openCommerces } from './commerces.ts'
 import { openDb } from './db.ts'
+import { startTest } from './essai.ts'
 import { getSettings } from './shop.ts'
 
-let dir: string
-let commerces: ReturnType<typeof openCommerces>
-let server: Server
-let base: string
-
-async function start() {
-  commerces = openCommerces(dir)
-  const app = express().use('/api/commerces', commerces.router)
-  await new Promise<void>((ok) => (server = app.listen(0, '127.0.0.1', () => ok())))
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/commerces`
-}
-async function stop() {
-  await new Promise((ok) => server.close(ok))
-  commerces.close()
-}
+let t: Awaited<ReturnType<typeof startTest>>
+let account: string
 beforeEach(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'commerces-'))
-  await start()
+  t = await startTest()
+  account = await t.owner('ama@essai.test')
 })
 afterEach(async () => {
   vi.useRealTimers()
   vi.restoreAllMocks()
-  await stop()
-  rmSync(dir, { recursive: true })
+  await t.stop()
 })
-
-async function call<T = { error: string }>(method: string, path: string, body?: unknown, cookie = '') {
-  const res = await fetch(base + path, {
-    method,
-    headers: { 'content-type': 'application/json', cookie },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  return { status: res.status, cookie: res.headers.get('set-cookie') ?? '', body: (await res.json()) as T }
-}
+const call = <T = { error: string }>(method: string, path: string, body?: unknown, cookie = '') =>
+  t.call<T>(method, `/commerces${path}`, body, `${account}; ${cookie}`)
 async function create(name: string, more = {}) {
   const { id } = (await call<{ id: string }>('POST', '')).body
   const settings = {
@@ -75,7 +50,7 @@ test('deux commerces ouverts ensemble ne se mélangent pas', async () => {
 
 test("le code d'un vendeur n'ouvre que son commerce", async () => {
   const [a, b] = [await create('A'), await create('B')]
-  const inA = (await call('POST', `/${a}/sellers`, { name: 'Afi', code: '1234', role: 'gerant' })).cookie
+  const inA = (await call('POST', `/${a}/sellers`, { name: 'Afi', code: '1234', role: 'gerant' })).setCookie
   await call('POST', `/${b}/sellers`, { name: 'Afi', code: '1234', role: 'gerant' })
   expect(inA).toContain(`Path=/api/commerces/${a};`)
   const cookie = inA.split(';')[0]
@@ -94,8 +69,7 @@ test('un commerce inconnu est introuvable, et aucun fichier ne se crée', async 
 test('les commerces sont retrouvés après un redémarrage', async () => {
   const a = await create('Resto', { type: 'restaurant' })
   const { id: b } = (await call<{ id: string }>('POST', '')).body
-  await stop()
-  await start()
+  await t.restart()
   expect((await call<CommerceSummary[]>('GET', '')).body).toEqual([
     { id: a, name: 'Resto', type: 'restaurant' },
     { id: b, name: '', type: null },
@@ -105,16 +79,16 @@ test('les commerces sont retrouvés après un redémarrage', async () => {
 test('la sauvegarde du jour copie chaque base, et un commerce ajouté ensuite', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const [a, lost] = [await create('A'), await create('Perdu')]
-  await stop()
-  rmSync(join(dir, 'commerces', `${lost}.db`))
-  await start()
+  // Fermé puis perdu : la base n'est plus en mémoire.
+  await t.restart()
+  for (const end of ['', '-wal', '-shm']) rmSync(join(t.dir, 'commerces', `${lost}.db${end}`), { force: true })
   // Un fichier perdu se signale, au lieu d'être remplacé par une base vide.
   expect((await call('GET', `/${lost}/state`)).status).toBe(500)
-  expect(existsSync(join(dir, 'commerces', `${lost}.db`))).toBe(false)
-  commerces.backup('2026-12-25')
+  expect(existsSync(join(t.dir, 'commerces', `${lost}.db`))).toBe(false)
+  t.commerces.backup('2026-12-25')
   const b = await create('B')
-  commerces.backup('2026-12-25')
-  const day = join(dir, 'sauvegardes', '2026-12-25')
+  t.commerces.backup('2026-12-25')
+  const day = join(t.dir, 'sauvegardes', '2026-12-25')
   expect(readdirSync(join(day, 'commerces')).sort()).toEqual([`${a}.db`, `${b}.db`].sort())
   const copy = openDb(join(day, 'commerces', `${b}.db`))
   expect(getSettings(copy)?.name).toBe('B')

@@ -127,17 +127,33 @@ export function App() {
       </main>
     )
 
-  if (sellers.length && !me) return <Lock {...{ settings, sellers }} onOpen={refresh} />
-
-  const isManager = me?.role !== 'vendeur'
-  const tabs = Object.entries(TABS).filter(([key]) => isManager || (key !== 'stock' && key !== 'reglages'))
-  const shown = tabs.some(([key]) => key === tab) ? tab : 'caisse'
   // Ouvrir la liste recharge la page : une commande en cours serait perdue.
   const leave = (e: MouseEvent) => {
     if (!cart.dirty || !cart.lines.length) return
     e.preventDefault()
     setLeaving(true)
   }
+  const leaveDialog = leaving && (
+    <ConfirmDialog
+      title={`Quitter ${settings.name} ?`}
+      text="La commande en cours n'est pas encore gardée. Elle sera perdue."
+      action="Quitter"
+      onConfirm={() => location.assign('/')}
+      onClose={() => setLeaving(false)}
+    />
+  )
+
+  if (sellers.length && !me)
+    return (
+      <>
+        <Lock {...{ settings, sellers }} onOpen={refresh} onLeave={leave} />
+        {leaveDialog}
+      </>
+    )
+
+  const isManager = me?.role !== 'vendeur'
+  const tabs = Object.entries(TABS).filter(([key]) => isManager || (key !== 'stock' && key !== 'reglages'))
+  const shown = tabs.some(([key]) => key === tab) ? tab : 'caisse'
   const ShopIcon = TYPE_ICONS[settings.type]
   return (
     <div className="app">
@@ -186,15 +202,7 @@ export function App() {
           </section>
         </main>
       )}
-      {leaving && (
-        <ConfirmDialog
-          title={`Quitter ${settings.name} ?`}
-          text="La commande en cours n'est pas encore gardée. Elle sera perdue."
-          action="Quitter"
-          onConfirm={() => location.assign('/')}
-          onClose={() => setLeaving(false)}
-        />
-      )}
+      {leaveDialog}
       {shown === 'aide' && <Help type={settings.type} onStart={() => setTab('caisse')} />}
     </div>
   )

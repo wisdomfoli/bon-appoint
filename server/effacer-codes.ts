@@ -1,8 +1,12 @@
 // Code du gérant oublié : retire tous les vendeurs d'un commerce, qui s'ouvre alors sans code. Ses ventes ne changent pas.
 import { resolve } from 'node:path'
+import { openAccounts } from './accounts.ts'
 import { openCommerces } from './commerces.ts'
+import { printMail } from './courrier.ts'
 
-const commerces = openCommerces(resolve(process.env.CAISSE_DATA ?? 'data'))
+const dir = resolve(process.env.CAISSE_DATA ?? 'data')
+const accounts = await openAccounts(dir, 'http://localhost', printMail)
+const commerces = openCommerces(dir, accounts.owner)
 const wanted = process.argv[2]
 const found = commerces.list().filter((c) => !wanted || c.id === wanted || c.name === wanted)
 if (found.length === 1) {
@@ -14,3 +18,4 @@ if (found.length === 1) {
   process.exitCode = 1
 }
 commerces.close()
+accounts.close()

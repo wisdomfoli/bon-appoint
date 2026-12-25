@@ -29,6 +29,6 @@ jobs:
         timeout-minutes: 3
         run: |
           Start-Process cmd -ArgumentList '/c', 'Caisse.bat'
-          curl.exe -sf --retry 60 --retry-delay 1 --retry-all-errors http://localhost:4300/api/commerces
+          curl.exe -sf --retry 60 --retry-delay 1 --retry-all-errors http://localhost:4300/api/auth/ok
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - run: npm audit --audit-level=high

@@ -16,11 +16,35 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   }).catch(() => null)
   const data = await res?.json().catch(() => null)
   if (res?.ok && data) return data as T
-  // Session finie (caisse redémarrée, code changé) : l'application affiche l'écran du code.
-  if (res?.status === 401) window.dispatchEvent(new Event('caisse-verrouillee'))
-  const err = new ApiError(data?.error ?? 'La caisse ne répond pas. Vérifiez que le programme est lancé, puis réessayez.')
+  // Compte déconnecté : page de connexion. Session du vendeur finie (caisse redémarrée, code changé) : écran du code.
+  if (res?.status === 401) window.dispatchEvent(new Event(data?.compte ? 'compte-deconnecte' : 'caisse-verrouillee'))
+  const err = new ApiError(data?.error ?? SILENT)
   err.shortages = data?.shortages
   throw err
+}
+
+const SILENT = 'La caisse ne répond pas. Vérifiez que le programme est lancé, puis réessayez.'
+const REFUSALS: Record<string, string> = {
+  INVITATION: 'Cette invitation a expiré, ou elle a été envoyée à une autre adresse.',
+  INVALID_EMAIL: 'Cette adresse mail est incomplète.',
+  INVALID_EMAIL_OR_PASSWORD: 'Adresse ou mot de passe faux.',
+  EMAIL_NOT_VERIFIED: "Confirmez d'abord votre adresse : un nouveau lien vient de vous être envoyé.",
+  PASSWORD_TOO_SHORT: 'Le mot de passe doit avoir au moins 10 caractères.',
+  PASSWORD_TOO_LONG: 'Le mot de passe ne peut pas dépasser 128 caractères.',
+  INVALID_TOKEN: "Ce lien a déjà servi ou n'est plus valable. Demandez-en un autre.",
+}
+
+/** Appel à Better Auth, qui répond en anglais avec un code. */
+export async function account(path: string, body: unknown = {}) {
+  const res = await fetch(`/api/auth${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => null)
+  if (res?.ok) return
+  if (res?.status === 429) throw new ApiError("Trop d'essais. Attendez quelques minutes.")
+  const data = await res?.json().catch(() => null)
+  throw new ApiError(REFUSALS[data?.code] ?? (res ? "L'opération a échoué. Réessayez." : SILENT))
 }
 
 export const message = (err: unknown) => (err instanceof Error ? err.message : String(err))

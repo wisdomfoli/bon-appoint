@@ -1,7 +1,7 @@
-import { PlusIcon } from '@phosphor-icons/react'
+import { PlusIcon, SignOutIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState } from 'react'
 import type { CommerceSummary } from '../shared/types.ts'
-import { api, message } from './api.ts'
+import { account, api, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
 import { WORDS } from './format.ts'
 import { TYPE_ICONS } from './icons.ts'
@@ -33,9 +33,25 @@ export function Commerces() {
     }
   }
 
+  async function signOut() {
+    try {
+      await account('/sign-out')
+      location.assign('/')
+    } catch (err) {
+      setError(message(err))
+    }
+  }
+
   return (
     <main className="commerces">
-      <h1>Mes commerces</h1>
+      <header className="head">
+        <h1>Mes commerces</h1>
+        {list && (
+          <button className="quiet" onClick={() => void signOut()}>
+            <SignOutIcon aria-hidden /> Se déconnecter
+          </button>
+        )}
+      </header>
       {error && (
         <p className="error" role="alert">
           {error}
