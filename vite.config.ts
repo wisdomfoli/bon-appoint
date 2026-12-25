@@ -7,6 +7,8 @@ const offline: Plugin = {
   name: 'hors-connexion',
   apply: 'build',
   enforce: 'post',
+  // La page attend le thème avant de s'afficher : pas d'éclair blanc en sombre.
+  transformIndexHtml: { order: 'post', handler: (html) => html.replace('<script type="module"', '<script type="module" blocking="render"') },
   generateBundle(_, bundle) {
     const files = Object.keys(bundle).filter((f) => f !== 'index.html').map((f) => `/${f}`)
     const source = readFileSync('src/sw.js', 'utf8').replace('const FILES = []', `const FILES = ${JSON.stringify(files)}`)

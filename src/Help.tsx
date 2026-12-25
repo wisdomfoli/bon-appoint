@@ -111,6 +111,13 @@ export function Help({ type, device, onStart }: { type: BusinessType; device: bo
       </>,
     ],
     [
+      'Changer les couleurs',
+      <p>
+        Dans Réglages (ou « Apparence » pour un vendeur), choisissez un thème clair ou sombre et votre couleur. Chaque appareil garde les
+        siens.
+      </p>,
+    ],
+    [
       'Donner un code à chaque vendeur',
       <p>
         Dans Réglages, ajoutez-vous d'abord : vous devenez gérant. Ajoutez ensuite vos vendeurs. Pour changer de personne, touchez le

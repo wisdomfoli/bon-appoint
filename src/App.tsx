@@ -1,8 +1,9 @@
-import { ChartBarIcon, CheckCircleIcon, DownloadSimpleIcon, GearSixIcon, PackageIcon, QuestionIcon, ShoppingCartIcon, StorefrontIcon, WifiSlashIcon, type Icon } from '@phosphor-icons/react'
+import { ChartBarIcon, CheckCircleIcon, DownloadSimpleIcon, GearSixIcon, PackageIcon, PaletteIcon, QuestionIcon, ShoppingCartIcon, StorefrontIcon, WifiSlashIcon, type Icon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { CartLine, Discount, State } from '../shared/types.ts'
 import welcome from './accueil.webp'
 import { api, ApiError, apiUrl, commerceId, exportCommerce, message } from './api.ts'
+import { Appearance } from './Appearance.tsx'
 import { Devices } from './Devices.tsx'
 import { ConfirmDialog } from './Dialog.tsx'
 import { Drawers } from './Drawers.tsx'
@@ -19,12 +20,13 @@ import { SwitchDialog } from './SwitchDialog.tsx'
 import { Stock } from './Stock.tsx'
 import { Till } from './Till.tsx'
 
-type Tab = 'caisse' | 'stock' | 'ventes' | 'reglages' | 'aide'
+type Tab = 'caisse' | 'stock' | 'ventes' | 'reglages' | 'apparence' | 'aide'
 const TABS: Record<Tab, [name: string, icon: Icon]> = {
   caisse: ['Caisse', ShoppingCartIcon],
   stock: ['Stock', PackageIcon],
   ventes: ['Ventes', ChartBarIcon],
   reglages: ['Réglages', GearSixIcon],
+  apparence: ['Apparence', PaletteIcon],
   aide: ['Aide', QuestionIcon],
 }
 
@@ -183,7 +185,7 @@ export function App() {
     )
 
   const isManager = me ? me.role === 'gerant' : !device
-  const tabs = Object.entries(TABS).filter(([key]) => isManager || (key !== 'stock' && key !== 'reglages'))
+  const tabs = Object.entries(TABS).filter(([key]) => (isManager ? key !== 'apparence' : key !== 'stock' && key !== 'reglages'))
   const shown = tabs.some(([key]) => key === tab) ? tab : 'caisse'
   const ShopIcon = TYPE_ICONS[settings.type]
   const sign = (
@@ -243,6 +245,7 @@ export function App() {
               </button>
             )}
           </header>
+          <Appearance />
           <SettingsForm settings={settings} locked={items.length > 0} onSaved={() => refresh('Réglages enregistrés.')} />
           <Sellers {...{ sellers, refresh }} />
           <Drawers {...{ drawers, refresh }} />
@@ -263,6 +266,11 @@ export function App() {
               </button>
             )}
           </section>
+        </main>
+      )}
+      {shown === 'apparence' && (
+        <main className="page narrow">
+          <Appearance />
         </main>
       )}
       {switching && <SwitchDialog onLeave={leave} onClose={() => setSwitching(false)} />}

@@ -215,6 +215,22 @@ test('remise, clôture et codes vendeurs', async ({ page }) => {
   await page.getByRole('button', { name: /^F-\d{4}-0003$/ }).click()
   await expect(page.getByRole('button', { name: 'Imprimer le ticket' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Annuler ou rendre des articles' })).toBeHidden()
+
+  // Un vendeur choisit son thème et sa couleur. Ils tiennent après un rechargement, et l'impression reste en noir.
+  await page.keyboard.press('Escape')
+  const root = page.locator('html')
+  await page.getByRole('button', { name: 'Apparence' }).click()
+  await page.getByText('Sombre').click()
+  await page.getByText('Bleu', { exact: true }).click()
+  await page.reload()
+  await expect(root).toHaveCSS('background-color', 'rgb(22, 24, 29)')
+  await page.getByRole('button', { name: 'Apparence' }).click()
+  await expect(page.getByLabel('Bleu')).toBeChecked()
+  await page.emulateMedia({ media: 'print' })
+  await expect(root).toHaveCSS('color', 'rgb(0, 0, 0)')
+  await page.emulateMedia({ media: 'screen' })
+  await page.getByText('Clair').click()
+  await expect(root).toHaveCSS('background-color', 'rgb(255, 255, 255)')
 })
 
 test('un deuxième commerce a ses propres articles et vendeurs', async ({ page }) => {

@@ -1,4 +1,4 @@
-/* Vitrine : blanc, gris neutres et filets fins. La couleur vient des photos, le vert ne sert qu'à agir. */
+/* Vitrine : blanc, gris neutres et filets fins. La couleur vient des photos, la couleur choisie ne sert qu'à agir. */
 :root {
   --canvas: #f4f4f5;
   --paper: #fff;
@@ -6,9 +6,13 @@
   --soft: #5d636e;
   --line: #e5e6e9;
   --field: #8b919c;
-  --green: #0f5f49;
-  --green-deep: #0a4535;
-  --green-soft: #edf4f1;
+  --edge: #d3d6db;
+  --muted: #747a85;
+  --tile: #f4f4f5;
+  /* Couleur choisie dans Réglages : src/theme.ts la remplace. */
+  --accent: #0f5f49;
+  --accent-deep: color-mix(in srgb, var(--accent), #000 27%);
+  --accent-soft: color-mix(in srgb, var(--accent) 8%, var(--paper));
   --alert: #b3301f;
   --alert-bg: #fdeeeb;
   --rail: 5.75rem;
@@ -18,6 +22,42 @@
   font-variant-numeric: tabular-nums;
   color: var(--ink);
   background: var(--paper);
+}
+/* À l'écran seulement : une facture s'imprime toujours en noir sur blanc. */
+@media screen {
+  :root[data-theme='sombre'] {
+    --canvas: #23262d;
+    --paper: #16181d;
+    --ink: #f1f2f4;
+    --soft: #a9afba;
+    --line: #2f333c;
+    --field: #737a87;
+    --edge: #3f444e;
+    --muted: #8b919c;
+    --tile: #dbdbdc;
+    --accent-deep: color-mix(in srgb, var(--accent), #fff 27%);
+    --accent-soft: color-mix(in srgb, var(--accent) 16%, var(--paper));
+    --alert: #ff9b8b;
+    --alert-bg: #3a211e;
+    color-scheme: dark;
+  }
+  [data-theme='sombre'] dialog {
+    background: var(--paper);
+    border: 1px solid var(--edge);
+  }
+  [data-theme='sombre'] :is(.images, .showcase) img {
+    border-radius: 8px;
+    filter: brightness(0.86);
+  }
+  [data-theme='sombre'] .paper {
+    --ink: #16181d;
+    --soft: #5d636e;
+    --line: #e5e6e9;
+    padding: 1.25rem;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+  }
 }
 * {
   box-sizing: border-box;
@@ -83,7 +123,7 @@ button {
   gap: 0.5rem;
   min-height: 2.75rem;
   padding: 0.5rem 1.1rem;
-  border: 1px solid #d3d6db;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   background: var(--paper);
   font-weight: 600;
@@ -95,32 +135,32 @@ button:hover:enabled {
   border-color: var(--field);
 }
 button:disabled {
-  color: #747a85;
+  color: var(--muted);
   background: var(--canvas);
   cursor: not-allowed;
 }
 button.primary {
-  border-color: var(--green);
-  background: var(--green);
-  color: #fff;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
 }
 button.primary:hover:enabled {
-  border-color: var(--green-deep);
-  background: var(--green-deep);
+  border-color: var(--accent-deep);
+  background: var(--accent-deep);
 }
 button.primary:disabled {
   border-color: var(--line);
   background: var(--line);
-  color: #5d636e;
+  color: var(--soft);
 }
 button.quiet {
   padding-inline: 0.75rem;
   border-color: transparent;
   background: none;
-  color: var(--green);
+  color: var(--accent);
 }
 button.quiet:hover:enabled {
-  background: var(--green-soft);
+  background: var(--accent-soft);
 }
 button.danger {
   color: var(--alert);
@@ -132,7 +172,7 @@ button.primary.danger,
 button.primary.danger:hover:enabled {
   border-color: var(--alert);
   background: var(--alert);
-  color: #fff;
+  color: var(--paper);
 }
 button.primary.danger:hover:enabled {
   filter: brightness(0.9);
@@ -152,7 +192,7 @@ button.link {
   text-align: left;
 }
 button.link:hover {
-  color: var(--green);
+  color: var(--accent);
 }
 input:not([type='checkbox'], [type='radio']),
 select {
@@ -184,7 +224,7 @@ input[type='radio'] {
   width: 1.25rem;
   height: 1.25rem;
   margin: 0;
-  accent-color: var(--green);
+  accent-color: var(--accent);
   flex: none;
 }
 :focus-visible,
@@ -208,7 +248,7 @@ label:has(input[type='radio']:focus-visible) {
   gap: 0.5rem;
   min-height: 2.75rem;
   padding: 0.5rem 1.1rem;
-  border: 1px solid #d3d6db;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   color: inherit;
   font-weight: 600;
@@ -223,9 +263,9 @@ button > span[aria-live] {
   gap: 0.5rem;
 }
 button.primary[aria-busy='true'] {
-  border-color: var(--green);
-  background: var(--green);
-  color: #fff;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
   cursor: progress;
 }
 .spin {
@@ -257,7 +297,7 @@ button.primary[aria-busy='true'] {
   border-radius: 10px;
   background: var(--ink);
   box-shadow: 0 8px 24px rgb(22 24 29 / 0.2);
-  color: #fff;
+  color: var(--paper);
   font-weight: 600;
   transition: opacity 0.2s var(--ease-out), transform 0.2s var(--ease-out);
 }
@@ -279,6 +319,9 @@ button.primary[aria-busy='true'] {
   color: var(--soft);
   font-weight: 600;
   overflow: hidden;
+}
+.thumb:has(img) {
+  background: var(--tile);
 }
 .thumb img {
   width: 88%;
@@ -333,7 +376,7 @@ button.primary[aria-busy='true'] {
   margin: 0 auto 1.25rem;
   border-radius: 10px;
   background: var(--ink);
-  color: #fff;
+  color: var(--paper);
 }
 .logo.own {
   width: 3.75rem;
@@ -513,7 +556,7 @@ button.primary[aria-busy='true'] {
   box-shadow: inset 0 0 0 1px var(--field);
 }
 .keys .chosen .thumb {
-  box-shadow: inset 0 0 0 2px var(--green);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .keys .thumb svg {
   font-size: 3rem;
@@ -538,8 +581,8 @@ button.primary[aria-busy='true'] {
   min-width: 1.75rem;
   padding: 0.15rem 0.45rem;
   border-radius: 8px;
-  background: var(--green);
-  color: #fff;
+  background: var(--accent);
+  color: var(--paper);
   font-style: normal;
   text-align: center;
 }
@@ -682,7 +725,7 @@ button.primary[aria-busy='true'] {
 }
 .ticket li .off.on,
 .ticket .reduce {
-  color: var(--green);
+  color: var(--accent);
 }
 .ticket .reduce {
   justify-content: flex-start;
@@ -767,7 +810,7 @@ p.total {
   border-top: 1px solid var(--line);
 }
 .scroll tbody tr:hover {
-  background: #fafafa;
+  background: color-mix(in srgb, var(--canvas) 50%, var(--paper));
 }
 .list .num {
   text-align: right;
@@ -852,7 +895,7 @@ p.total {
   align-items: center;
   gap: 0.35rem 0.5rem;
   padding: 1.25rem 1.5rem;
-  background: #fff;
+  background: var(--paper);
 }
 .day div:first-child {
   flex-basis: 15rem;
@@ -960,7 +1003,7 @@ legend {
   position: relative;
   gap: 0.2rem;
   padding: 1.1rem;
-  border: 1px solid #d3d6db;
+  border: 1px solid var(--edge);
   border-radius: 12px;
   background: var(--paper);
   cursor: pointer;
@@ -978,9 +1021,9 @@ legend {
   border-color: var(--field);
 }
 .form .types label:has(:checked) {
-  border-color: var(--green);
-  background: var(--green-soft);
-  box-shadow: inset 0 0 0 1px var(--green);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 .types b {
   font-size: 1.125rem;
@@ -1000,7 +1043,7 @@ legend {
   position: relative;
   justify-items: center;
   padding: 0.8rem 0.25rem;
-  border: 1px solid #d3d6db;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   text-align: center;
   cursor: pointer;
@@ -1020,9 +1063,31 @@ legend {
   opacity: 0;
 }
 .form :is(.choices, .images) label:has(:checked) {
-  border-color: var(--green);
-  background: var(--green-soft);
-  box-shadow: inset 0 0 0 1px var(--green);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.panel > .form {
+  justify-self: stretch;
+}
+.form .choices.colors {
+  grid-template-columns: repeat(auto-fill, minmax(min(7.5rem, 30%), 1fr));
+}
+.colors i {
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: 50%;
+}
+.form .colors .own {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.colors input[type='color'] {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
 }
 .picture {
   display: grid;
@@ -1046,7 +1111,7 @@ legend {
   gap: 0.5rem;
   min-height: 2.75rem;
   padding: 0.5rem 0.9rem;
-  border: 1px solid #d3d6db;
+  border: 1px solid var(--edge);
   border-radius: 10px;
   white-space: nowrap;
   cursor: pointer;
@@ -1123,7 +1188,7 @@ legend {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  color: var(--green);
+  color: var(--accent);
   font-size: 1.125rem;
   font-weight: 600;
 }
@@ -1213,7 +1278,7 @@ legend {
 summary {
   padding: 0.5rem 0;
   font-weight: 600;
-  color: var(--green);
+  color: var(--accent);
   cursor: pointer;
 }
 summary + .form {
@@ -1508,7 +1573,7 @@ summary + .form {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--green);
+  color: var(--accent);
   font-weight: 600;
   text-decoration: none;
 }
@@ -1563,8 +1628,8 @@ summary + .form {
   color: var(--soft);
 }
 .cashiers label:has(:checked) svg {
-  background: var(--green);
-  color: #fff;
+  background: var(--accent);
+  color: var(--paper);
 }
 .lock .pin {
   min-height: 3.5rem;
@@ -1806,9 +1871,9 @@ dialog:has(> .confirm) {
     gap: 0.6rem;
     padding: 1rem 1.25rem;
     border-radius: 12px;
-    background: var(--green);
+    background: var(--accent);
     box-shadow: 0 8px 24px rgb(22 24 29 / 0.2);
-    color: #fff;
+    color: var(--paper);
     font-weight: 600;
     text-decoration: none;
   }
@@ -1913,13 +1978,13 @@ dialog:has(> .confirm) {
   }
 }
 
-/* Champs : la bordure verte remplace l'anneau. Les boutons gardent le leur, visible au clavier seulement. */
+/* Champs : la bordure colorée remplace l'anneau. Les boutons gardent le leur, visible au clavier seulement. */
 :is(input:not([type='checkbox'], [type='radio']), select) {
   transition: border-color 0.15s ease;
 }
 :is(input:not([type='checkbox'], [type='radio']), select):focus {
   outline: none;
-  border-color: var(--green);
+  border-color: var(--accent);
 }
 
 /* Calendrier flatpickr, aux couleurs de la caisse */
@@ -1945,6 +2010,7 @@ dialog:has(> .confirm) {
 }
 .flatpickr-calendar.flatpickr-calendar {
   width: 20rem;
+  background: var(--paper);
   padding: 0.75rem;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -2006,7 +2072,7 @@ dialog:has(> .confirm) {
 .flatpickr-calendar .flatpickr-months :is(.flatpickr-prev-month, .flatpickr-next-month):hover {
   background: var(--canvas);
 }
-.flatpickr-calendar .flatpickr-months :is(.flatpickr-prev-month, .flatpickr-next-month):hover svg {
+.flatpickr-calendar .flatpickr-months :is(.flatpickr-prev-month, .flatpickr-next-month) svg {
   fill: var(--ink);
 }
 .flatpickr-calendar span.flatpickr-weekday {
@@ -2032,13 +2098,14 @@ dialog:has(> .confirm) {
   box-shadow: inset 0 0 0 1px var(--field);
 }
 .flatpickr-calendar .flatpickr-day.selected {
-  background: var(--green);
+  background: var(--accent);
   box-shadow: none;
-  color: #fff;
+  color: var(--paper);
 }
 .flatpickr-calendar .flatpickr-day.flatpickr-disabled {
   background: none;
-  color: #b4b8c0;
+  color: var(--muted);
+  opacity: 0.55;
 }
 
 /* Mouvements : courts, et jamais sur les montants, qu'on est en train de lire */
