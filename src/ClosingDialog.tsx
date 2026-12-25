@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react'
-import type { NextClosing, Settings } from '../shared/types.ts'
+import type { Drawer, NextClosing, Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
 import { Dialog } from './Dialog.tsx'
+import { useDrawer } from './Drawers.tsx'
 import { dateTime, gap, input, money, moneyFactor, parse } from './format.ts'
 
-type Props = { settings: Settings; isManager: boolean; onSaved: () => Promise<void>; onClose: () => void }
+type Props = {
+  settings: Settings
+  drawers: Drawer[]
+  isManager: boolean
+  /** Ventes hors connexion pas encore envoyées par cet appareil. */
+  waiting: number
+  onSaved: () => Promise<void>
+  onClose: () => void
+}
 
-export function ClosingDialog({ settings, isManager, onSaved, onClose }: Props) {
+export function ClosingDialog({ settings, drawers, isManager, waiting, onSaved, onClose }: Props) {
   const { currency, timeZone } = settings
   const factor = moneyFactor(currency)
   const fmt = (amount: number) => money(amount, currency)
@@ -19,28 +28,37 @@ export function ClosingDialog({ settings, isManager, onSaved, onClose }: Props) 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  const { drawerId, field } = useDrawer(drawers)
   useEffect(() => {
-    api<NextClosing>('GET', '/closings/next').then(
+    if (!drawerId) return
+    let current = true
+    api<NextClosing>('GET', `/closings/next?drawerId=${drawerId}`).then(
       (n) => {
+        // Un autre tiroir a pu être choisi pendant la réponse.
+        if (!current) return
+        setCounted('')
         setNext(n)
         setOpening(input(n.opening, factor))
         setKept(input(n.opening, factor))
       },
-      (err) => setError(message(err)),
+      (err) => current && setError(message(err)),
     )
-  }, [factor])
+    return () => {
+      current = false
+    }
+  }, [factor, drawerId])
 
   const [start, count, left] = [opening, counted, kept].map((v) => parse(v, factor))
   const expected = next && start !== null ? start + next.cash : null
-  const ready = next && start !== null && count !== null && left !== null
+  const ready = !waiting && next && start !== null && count !== null && left !== null
 
   async function save() {
     if (!ready) return
     setBusy(true)
     setError('')
     try {
-      const { previousId, lastSaleId } = next
-      await api('POST', '/closings', { previousId, lastSaleId, opening: start, counted: count, kept: left, note })
+      const { previousId, lastPaymentId } = next
+      await api('POST', '/closings', { drawerId, previousId, lastPaymentId, opening: start, counted: count, kept: left, note })
       await onSaved()
       onClose()
     } catch (err) {
@@ -58,6 +76,12 @@ export function ClosingDialog({ settings, isManager, onSaved, onClose }: Props) 
           void save()
         }}
       >
+        {waiting > 0 && (
+          <p className="error">
+            {waiting > 1 ? `${waiting} ventes ne sont pas encore envoyées` : "Une vente n'est pas encore envoyée"}. Rétablissez la connexion avant de clôturer.
+          </p>
+        )}
+        {field}
         {next && (
           <>
             <p>
@@ -77,7 +101,7 @@ export function ClosingDialog({ settings, isManager, onSaved, onClose }: Props) 
                 </div>
               )}
               <div>
-                <dt>Ventes en espèces</dt>
+                <dt>Espèces encaissées, moins les remboursements</dt>
                 <dd>{fmt(next.cash)}</dd>
               </div>
               <div>

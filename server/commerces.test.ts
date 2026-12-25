@@ -32,7 +32,7 @@ async function create(name: string, more = {}) {
 const state = async (id: string) => (await call<State>('GET', `/${id}/state`)).body
 const sell = async (id: string) => {
   const item = (await state(id)).items.find((i) => i.name === 'Savon')!
-  const body = { requestId: randomUUID(), label: '', customer: '', payment: 'carte', received: 0, lines: [{ itemId: item.id, qty: 1000 }], allowShortage: false }
+  const body = { requestId: randomUUID(), label: '', customer: '', payments: [{ method: 'carte' }], lines: [{ itemId: item.id, qty: 1000 }], allowShortage: false }
   return (await call<Sale>('POST', `/${id}/sales`, body)).body
 }
 
@@ -55,8 +55,8 @@ test("le code d'un vendeur n'ouvre que son commerce", async () => {
   await call('POST', `/${b}/sellers`, { name: 'Afi', code: '1234', role: 'gerant', password: PASSWORD })
   expect(inA).toContain(`Path=/api/commerces/${a};`)
   const cookie = inA.split(';')[0]
-  expect((await call('GET', `/${a}/closings/next`, undefined, cookie)).status).toBe(200)
-  expect((await call('GET', `/${b}/closings/next`, undefined, cookie)).status).toBe(401)
+  expect((await call('GET', `/${a}/closings/next?drawerId=1`, undefined, cookie)).status).toBe(200)
+  expect((await call('GET', `/${b}/closings/next?drawerId=1`, undefined, cookie)).status).toBe(401)
 })
 
 test('un commerce inconnu est introuvable, et aucun fichier ne se crée', async () => {

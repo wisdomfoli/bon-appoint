@@ -25,6 +25,31 @@ export function Help({ type, device, onStart }: { type: BusinessType; device: bo
       </ol>,
     ],
     [
+      'Payer en plusieurs moyens',
+      <p>
+        Touchez « Partagé » et écrivez le montant de chaque moyen. « Le reste » complète tout seul. La monnaie se rend seulement sur
+        les espèces.
+      </p>,
+    ],
+    [
+      'Faire crédit',
+      <>
+        <p>
+          Touchez « À crédit » et donnez le nom du client. Pour un acompte, touchez « Partagé » et mettez le reste à crédit. La
+          caisse reconnaît un client à son nom : écrivez-le toujours de la même façon.
+        </p>
+        <p>Quand il rembourse, allez dans Ventes, à « Crédits clients », et touchez « Encaisser ».</p>
+      </>,
+    ],
+    [
+      'Vendre sans internet',
+      <p>
+        Si la caisse était déjà ouverte sur cet appareil, continuez à encaisser. Le ticket porte un numéro provisoire, et la vente
+        part toute seule au retour de la connexion. Le nombre de ventes à envoyer s'affiche en haut. N'effacez pas les données du
+        navigateur avant.
+      </p>,
+    ],
+    [
       type === 'restaurant' ? 'Garder une table ouverte' : 'Encaisser plus tard',
       <p>
         Remplissez « {WORDS[type].label} », puis touchez « {WORDS[type].hold} ». La commande reste en haut de la caisse, sous{' '}
@@ -62,10 +87,10 @@ export function Help({ type, device, onStart }: { type: BusinessType; device: bo
       </ul>,
     ],
     [
-      'Annuler une facture',
+      'Annuler une facture ou reprendre un article',
       <p>
-        Dans Ventes, choisissez le jour, touchez le numéro de la facture, puis « Annuler cette facture ». Elle reste dans
-        l'historique et un avoir du même montant est créé.
+        Dans Ventes, choisissez le jour, touchez le numéro de la facture, puis « Annuler ou rendre des articles ». Choisissez toute
+        la facture ou seulement certains articles. La facture reste dans l'historique, et l'avoir dit combien rendre et comment.
       </p>,
     ],
     [
@@ -76,7 +101,12 @@ export function Help({ type, device, onStart }: { type: BusinessType; device: bo
           pour Excel » donne un fichier pour votre comptable.
         </p>
         <p>
+          Donnez un prix d'achat à vos articles pour voir le bénéfice : ventes hors TVA, moins ce que les articles vous ont coûté.
+          Vos vendeurs ne le voient pas. Loyer, salaires et pertes ne sont pas comptés.
+        </p>
+        <p>
           En fin de journée, touchez « Clôturer la caisse » et comptez les espèces. La caisse calcule l'écart avec les ventes.
+          Avec plusieurs points d'encaissement, ajoutez un tiroir-caisse dans Réglages : chacun se clôture à part.
         </p>
       </>,
     ],

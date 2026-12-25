@@ -11,6 +11,7 @@ import { priceOrder, taxBreakdown } from '../shared/money.ts'
 import type { BusinessType, Closing, Item, NextClosing, Sale, State } from '../shared/types.ts'
 import { createApi } from './app.ts'
 import { openDb } from './db.ts'
+import { oldBase } from './essai.ts'
 import { openDevices } from './devices.ts'
 
 let server: Server
@@ -39,7 +40,7 @@ const settings = (type: BusinessType) => ({
 })
 const open = (type: BusinessType) => call('PUT', '/settings', { settings: settings(type), examples: true })
 const payment = (lines: { itemId: number; qty: number }[], more = {}) => ({
-  requestId: randomUUID(), label: '', customer: '', payment: 'carte', received: 0, lines, allowShortage: false, ...more,
+  requestId: randomUUID(), label: '', customer: '', payments: [{ method: 'carte' }], lines, allowShortage: false, ...more,
 })
 
 test('la taxe est extraite du prix TTC et la somme retombe juste', () => {
@@ -51,7 +52,7 @@ test('la taxe est extraite du prix TTC et la somme retombe juste', () => {
 
 test("une base créée avant les images s'ouvre et garde ses articles", () => {
   const dir = mkdtempSync(join(tmpdir(), 'caisse-'))
-  const old = openDb(join(dir, 'caisse.db'))
+  const old = oldBase(join(dir, 'caisse.db'))
   old.exec(`ALTER TABLE items DROP COLUMN image;
     ALTER TABLE items DROP COLUMN sold;
     ALTER TABLE orders DROP COLUMN discount;
@@ -59,6 +60,7 @@ test("une base créée avant les images s'ouvre et garde ses articles", () => {
     ALTER TABLE sales DROP COLUMN seller;
     ALTER TABLE sale_lines DROP COLUMN discount;
     ALTER TABLE sale_lines DROP COLUMN share;
+    DROP TABLE closings; DROP TABLE sellers; DROP TABLE photos;
     INSERT INTO items (name, category, barcode, price, tax, unit, sellable, tracked, alertAt, active)
     VALUES ('Riz', 'Épicerie', '', 650, 0, 'kg', 1, 1, 0, 1), ('Savon', 'Hygiène', '', 350, 0, 'pièce', 1, 1, 0, 1);
     INSERT INTO sales VALUES (1, 'x', 'facture', 'F-2026-0001', '', '', 'carte', 650, 650, '2026-12-24', '', '{}', NULL);
@@ -122,8 +124,8 @@ describe('boutique', () => {
   test('les espèces doivent couvrir le total', async () => {
     const savon = await find('Savon')
     const lines = [{ itemId: savon.id, qty: 1000 }]
-    expect((await call('POST', '/sales', payment(lines, { payment: 'especes', received: 349 }))).status).toBe(400)
-    expect((await call('POST', '/sales', payment(lines, { payment: 'especes', received: 500 }))).status).toBe(200)
+    expect((await call('POST', '/sales', payment(lines, { payments: [{ method: 'especes', amount: 349 }] }))).status).toBe(400)
+    expect((await call('POST', '/sales', payment(lines, { payments: [{ method: 'especes', amount: 500 }] }))).status).toBe(200)
   })
 
   test('un avoir annule la facture une seule fois et rend le stock', async () => {
@@ -216,19 +218,19 @@ describe('boutique', () => {
   test('la clôture compare les espèces comptées aux ventes, une seule fois', async () => {
     const savon = await find('Savon')
     const sell = (more: object) => call<Sale>('POST', '/sales', payment([{ itemId: savon.id, qty: 1000 }], more))
-    const next = async () => (await call<NextClosing>('GET', '/closings/next')).body
-    await sell({ payment: 'especes', received: 500 })
-    const back = (await sell({ payment: 'especes', received: 350 })).body
+    const next = async () => (await call<NextClosing>('GET', '/closings/next?drawerId=1')).body
+    await sell({ payments: [{ method: 'especes', amount: 500 }] })
+    const back = (await sell({ payments: [{ method: 'especes', amount: 350 }] })).body
     await call('POST', `/sales/${back.id}/refund`, { requestId: randomUUID(), note: 'x', restock: true })
-    await sell({ payment: 'carte' })
+    await sell({})
     const seen = await next()
     expect(seen).toMatchObject({ since: null, opening: 0, cash: 350 })
     const { cash: _cash, since: _since, ...ids } = seen
-    const body = { ...ids, opening: 1000, counted: 1300, kept: 1000, note: '' }
+    const body = { ...ids, drawerId: 1, opening: 1000, counted: 1300, kept: 1000, note: '' }
     expect((await call('POST', '/closings', { ...body, kept: 1301 })).status).toBe(400)
-    await sell({ payment: 'especes', received: 350 })
+    await sell({ payments: [{ method: 'especes', amount: 350 }] })
     expect((await call('POST', '/closings', body)).status).toBe(409)
-    const again = { ...body, lastSaleId: (await next()).lastSaleId }
+    const again = { ...body, lastPaymentId: (await next()).lastPaymentId }
     expect((await call('POST', '/closings', again)).status).toBe(201)
     expect((await call('POST', '/closings', again)).status).toBe(409)
     expect(await next()).toMatchObject({ opening: 1000, cash: 0 })
@@ -281,13 +283,13 @@ describe('boutique', () => {
 
     expect((await call('DELETE', `/sellers/${afi.id}`, undefined, as(boss))).status).toBe(409)
     await call('PUT', `/sellers/${koffi.id}/code`, { code: '0000' }, as(boss))
-    expect((await call('GET', '/closings/next', undefined, as(clerk))).status).toBe(401)
+    expect((await call('GET', '/closings/next?drawerId=1', undefined, as(clerk))).status).toBe(401)
 
     // Un vendeur ne peut pas cacher un manque en baissant les espèces de départ.
     const again = (await cookieOf('/login', { id: koffi.id, code: '0000' })).cookie
     const close = async (more: object, cookie: string) => {
-      const { previousId, lastSaleId, opening } = (await call<NextClosing>('GET', '/closings/next', undefined, as(cookie))).body
-      return (await call('POST', '/closings', { previousId, lastSaleId, opening, counted: 1000, kept: 1000, note: '', ...more }, as(cookie))).status
+      const { previousId, lastPaymentId, opening } = (await call<NextClosing>('GET', '/closings/next?drawerId=1', undefined, as(cookie))).body
+      return (await call('POST', '/closings', { drawerId: 1, previousId, lastPaymentId, opening, counted: 1000, kept: 1000, note: '', ...more }, as(cookie))).status
     }
     expect(await close({}, again)).toBe(201)
     expect(await close({ opening: 200 }, again)).toBe(403)
@@ -302,9 +304,9 @@ describe('boutique', () => {
       body: JSON.stringify({ code: '4321' }),
     })
     const fresh = changed.headers.get('set-cookie') ?? ''
-    expect((await call('GET', '/closings/next', undefined, as(other))).status).toBe(401)
-    expect((await call('GET', '/closings/next', undefined, as(boss))).status).toBe(401)
-    expect((await call('GET', '/closings/next', undefined, as(fresh))).status).toBe(200)
+    expect((await call('GET', '/closings/next?drawerId=1', undefined, as(other))).status).toBe(401)
+    expect((await call('GET', '/closings/next?drawerId=1', undefined, as(boss))).status).toBe(401)
+    expect((await call('GET', '/closings/next?drawerId=1', undefined, as(fresh))).status).toBe(200)
 
     for (let i = 0; i < 5; i++) await cookieOf('/login', { id: koffi.id, code: '9999' })
     expect((await cookieOf('/login', { id: koffi.id, code: '0000' })).status).toBe(429)

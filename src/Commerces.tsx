@@ -5,6 +5,7 @@ import { account, commerces, exportCommerce, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
 import { money, WORDS } from './format.ts'
 import { TYPE_ICONS } from './icons.ts'
+import { forgetStates, rememberedShops } from './offline.ts'
 import { PasswordDialog } from './PasswordDialog.tsx'
 
 const day = (iso: string | number) => new Date(iso).toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -89,6 +90,7 @@ export function Commerces() {
   const signOut = () =>
     run(async () => {
       await account('/sign-out')
+      forgetStates()
       location.assign('/')
     })
   const restore = (id: string) =>
@@ -117,7 +119,16 @@ export function Commerces() {
           {error}
         </p>
       )}
-      {!list && error && <button onClick={() => void load()}>Réessayer</button>}
+      {!list && error && (
+        <div className="actions">
+          <button onClick={() => void load()}>Réessayer</button>
+          {rememberedShops().map((c) => (
+            <a key={c.id} className="button" href={`/commerces/${c.id}`}>
+              Ouvrir {c.name}
+            </a>
+          ))}
+        </div>
+      )}
       {list && (
         <>
           {active.length ? (

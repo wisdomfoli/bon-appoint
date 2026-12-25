@@ -3,13 +3,20 @@ import { ForgottenPassword, LinkDevice, SignIn, SignUp } from './Account.tsx'
 import { commerceId } from './api.ts'
 import { App } from './App.tsx'
 import { Commerces } from './Commerces.tsx'
+import { forgetStates } from './offline.ts'
 
 export function Root() {
   const [signedOut, setSignedOut] = useState(false)
   const [removed, setRemoved] = useState(false)
   useEffect(() => {
-    const signOut = () => setSignedOut(true)
-    const remove = () => setRemoved(true)
+    const signOut = () => {
+      forgetStates()
+      setSignedOut(true)
+    }
+    const remove = () => {
+      forgetStates()
+      setRemoved(true)
+    }
     // Lien d'invitation ou de mot de passe collé dans un onglet déjà ouvert sur la même page.
     const reload = () => location.reload()
     window.addEventListener('compte-deconnecte', signOut)

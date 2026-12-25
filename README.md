@@ -68,14 +68,23 @@ Une base d'avant les comptes (`data/caisse.db`, ou un fichier « Télécharger u
 
 L'original est ouvert en lecture seule. Articles, stock, factures, clôtures, photos et codes vendeurs sont repris, et la numérotation des factures continue. La même caisse ne s'importe pas deux fois dans un compte, sauf si la première copie est archivée. Ne copiez pas `caisse.db` à la main : ses dernières ventes sont dans le fichier `caisse.db-wal` à côté.
 
+## Vendre sans connexion
+
+Une caisse déjà ouverte sur un appareil s'y rouvre sans connexion et continue d'encaisser. Chaque vente reste dans le navigateur avec ses prix du moment et un numéro de ticket provisoire. Elle part au retour de la connexion et reçoit alors son numéro de facture. Une vente envoyée deux fois n'est comptée qu'une fois.
+
+Sans connexion, on ne peut pas mettre une commande en attente, taper un code vendeur, voir les ventes ni clôturer. Le stock affiché ne baisse pas, et peut passer sous zéro à l'envoi. Effacer les données du navigateur efface les ventes pas encore envoyées. Hors de `localhost`, le navigateur exige une adresse en `https`.
+
 ## Règles de calcul
 
 - Les prix sont saisis taxe comprise. La TVA est extraite par taux sur le total.
 - Les montants sont des entiers (centimes ou francs), les quantités des millièmes d'unité.
 - Une remise sur le total est répartie entre les lignes, pour que la TVA porte sur le montant payé.
 - Le jour d'une vente et l'année d'une facture suivent le fuseau horaire du commerce.
-- Une facture ne s'efface pas. L'annuler crée un avoir.
-- La clôture compare les espèces comptées aux ventes en espèces depuis la clôture précédente, avoirs déduits.
+- Une facture ne s'efface pas. L'annuler, ou rendre certains articles, crée un avoir.
+- Un avoir réduit d'abord ce que le client doit encore sur cette vente, puis suit les moyens de paiement de la vente. Un crédit déjà remboursé se rend en espèces.
+- Un paiement peut être partagé. Seules les espèces données en trop se rendent.
+- La clôture se fait par tiroir-caisse. Elle compare les espèces comptées à celles encaissées depuis la clôture précédente, remboursements de crédit compris, avoirs déduits.
+- Le bénéfice est la vente hors TVA moins le prix d'achat au jour de la vente. Un plat coûte la somme de ses ingrédients. Les lignes sans prix d'achat et les pertes n'y sont pas. Un vendeur ne le voit pas.
 - Un article jamais vendu peut être supprimé. Un article déjà vendu s'archive.
 - Le stock d'une table ouverte sort à l'encaissement, pas à la prise de commande.
 
@@ -85,7 +94,7 @@ L'original est ouvert en lecture seule. Articles, stock, factures, clôtures, ph
 - Dans un navigateur où le compte du propriétaire reste ouvert, tout le monde voit « Mes commerces » et les ventes du jour. Reliez plutôt un appareil pour les vendeurs.
 - Les codes vendeurs sont facultatifs et règlent qui fait quoi à l'écran. Ils ne protègent pas les fichiers : une personne qui sait ouvrir un terminal sur cet ordinateur peut les effacer.
 - Le logiciel n'est certifié dans aucun pays. Vérifiez vos obligations avant de l'utiliser pour de vraies ventes.
-- « Mobile money » et « Carte » notent le moyen de paiement. Aucun paiement n'est déclenché.
+- « TMoney » et « Flooz » (au Togo), « Mobile money » (ailleurs) et « Carte » notent le moyen de paiement. Aucun paiement n'est déclenché.
 
 ## Dossiers
 

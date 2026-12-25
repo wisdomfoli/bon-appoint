@@ -1,4 +1,4 @@
-import type { BusinessType, Currency, Discount, Item, Payment } from '../shared/types.ts'
+import type { BusinessType, Currency, Discount, Item, Payment, PaymentPart, Sale } from '../shared/types.ts'
 
 const decimals = (currency: Currency) =>
   new Intl.NumberFormat('fr', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
@@ -56,7 +56,24 @@ export function available(item: Item, items: Item[]): number | null {
   return item.tracked ? item.stock : null
 }
 
-export const PAYMENT_NAMES: Record<Payment, string> = { especes: 'Espèces', mobile: 'Mobile money', carte: 'Carte' }
+export const PAYMENT_NAMES: Record<Payment, string> = {
+  especes: 'Espèces', tmoney: 'TMoney', flooz: 'Flooz', mobile: 'Mobile money', carte: 'Carte', credit: 'À crédit',
+}
+/** Moyens proposés à la caisse. TMoney et Flooz n'existent qu'au Togo. */
+export const paymentsIn = (timeZone: string): Payment[] =>
+  timeZone === 'Africa/Lome' ? ['especes', 'tmoney', 'flooz', 'carte', 'credit'] : ['especes', 'mobile', 'carte', 'credit']
+export const paymentText = (payments: PaymentPart[]) => payments.map((p) => PAYMENT_NAMES[p.method]).join(' + ')
+
+/** Ventes hors TVA moins prix d'achat. `unknown` compte les lignes sans prix d'achat, laissées de côté. */
+export function profit(sales: Sale[]) {
+  let amount = 0
+  let unknown = 0
+  for (const l of sales.flatMap((s) => s.lines)) {
+    if (l.cost === null) unknown++
+    else amount += Math.round((l.total * 10000) / (10000 + l.tax)) - l.cost
+  }
+  return { amount, unknown }
+}
 
 export const WORDS: Record<BusinessType, { name: string; about: string; label: string; hold: string; open: string }> = {
   boutique: {

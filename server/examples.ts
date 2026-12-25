@@ -18,6 +18,7 @@ export function examples({ type, currency, defaultTax }: Settings): Example[] {
     image: '',
     barcode: '',
     price: price[cfa ? 0 : 1],
+    cost: null,
     tax: defaultTax,
     sellable: category !== 'Ingrédients',
     tracked: stock !== null,

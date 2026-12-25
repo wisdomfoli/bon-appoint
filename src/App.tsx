@@ -1,14 +1,16 @@
-import { ChartBarIcon, CheckCircleIcon, DownloadSimpleIcon, GearSixIcon, PackageIcon, QuestionIcon, ShoppingCartIcon, StorefrontIcon, type Icon } from '@phosphor-icons/react'
+import { ChartBarIcon, CheckCircleIcon, DownloadSimpleIcon, GearSixIcon, PackageIcon, QuestionIcon, ShoppingCartIcon, StorefrontIcon, WifiSlashIcon, type Icon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { CartLine, Discount, State } from '../shared/types.ts'
 import welcome from './accueil.webp'
-import { api, apiUrl, commerceId, exportCommerce, message } from './api.ts'
+import { api, ApiError, apiUrl, commerceId, exportCommerce, message } from './api.ts'
 import { Devices } from './Devices.tsx'
 import { ConfirmDialog } from './Dialog.tsx'
+import { Drawers } from './Drawers.tsx'
 import { Help } from './Help.tsx'
 import { TYPE_ICONS } from './icons.ts'
 import { imageUrl } from './images.ts'
 import { Lock } from './Lock.tsx'
+import { lastState, pendingSales, rememberState, sendPending } from './offline.ts'
 import { PasswordDialog } from './PasswordDialog.tsx'
 import { Sales } from './Sales.tsx'
 import { Sellers } from './Sellers.tsx'
@@ -57,15 +59,24 @@ export function App() {
   const [switching, setSwitching] = useState(false)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<{ text: string } | null>(null)
+  const [offline, setOffline] = useState(false)
+  const [pending, setPending] = useState(pendingSales)
 
   /** Relit les données. `done` confirme à l'écran ce qui vient d'être enregistré. */
   const refresh = useCallback(async (done?: string) => {
     if (done) setNotice({ text: done })
     try {
-      const next = await api<State>('GET', '/state')
+      let next = await api<State>('GET', '/state')
+      const locked = next.sellers.length > 0 && !next.me
+      const sent = !locked && pendingSales().length ? await sendPending() : 0
+      if (sent) {
+        setNotice({ text: sent > 1 ? `${sent} ventes envoyées.` : 'Vente envoyée.' })
+        next = await api<State>('GET', '/state')
+      }
+      rememberState(next)
+      setOffline(false)
       setState(next)
       // Un article supprimé quitte la commande en cours : son numéro peut resservir pour un autre.
-      const locked = next.sellers.length > 0 && !next.me
       setCart((c) => {
         if (locked) return c
         const lines = c.lines.filter((l) => next.items.some((i) => i.id === l.itemId))
@@ -73,8 +84,12 @@ export function App() {
       })
       setError('')
     } catch (err) {
-      setError(message(err))
+      const known = err instanceof ApiError && err.offline ? lastState() : null
+      setOffline(!!known)
+      setState((s) => s ?? known)
+      setError(known ? '' : message(err))
     }
+    setPending(pendingSales())
   }, [])
   useEffect(() => {
     void refresh()
@@ -83,10 +98,12 @@ export function App() {
     const again = () => void (document.visibilityState === 'visible' && refresh())
     const timer = setInterval(again, 30_000)
     window.addEventListener('caisse-verrouillee', lock)
+    window.addEventListener('online', lock)
     document.addEventListener('visibilitychange', again)
     return () => {
       clearInterval(timer)
       window.removeEventListener('caisse-verrouillee', lock)
+      window.removeEventListener('online', lock)
       document.removeEventListener('visibilitychange', again)
     }
   }, [refresh])
@@ -120,7 +137,7 @@ export function App() {
       </main>
     ) : null
 
-  const { settings, items, orders, sellers, me, device } = state
+  const { settings, items, orders, customers, drawers, sellers, me, device } = state
   if (!settings)
     return (
       <main className="setup">
@@ -195,14 +212,27 @@ export function App() {
         ))}
       </nav>
       <Toast notice={notice} />
+      {(offline || pending.length > 0) && (
+        <p className="offline" role="status">
+          <WifiSlashIcon aria-hidden />
+          <span>
+            {offline && 'Pas de connexion. Vous pouvez continuer à encaisser.'}
+            {pending.length > 0 && ` ${pending.length} ${pending.length > 1 ? 'ventes' : 'vente'} à envoyer.`}
+          </span>
+          {pending.find((p) => p.error) && <span className="low">{pending.find((p) => p.error)!.error}</span>}
+          <button className="quiet" onClick={() => refresh()}>
+            Réessayer
+          </button>
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {shown === 'caisse' && <Till {...{ settings, items, orders, cart, setCart, refresh, me, isManager }} onSwitch={device ? undefined : () => setSwitching(true)} />}
+      {shown === 'caisse' && <Till {...{ settings, items, orders, customers, drawers, cart, setCart, refresh, me, isManager }} onSwitch={device ? undefined : () => setSwitching(true)} />}
       {shown === 'stock' && <Stock {...{ settings, items, refresh }} />}
-      {shown === 'ventes' && <Sales {...{ settings, refresh, isManager }} />}
+      {shown === 'ventes' && <Sales {...{ settings, customers, drawers, refresh, isManager }} />}
       {shown === 'reglages' && (
         <main className="page narrow">
           <header className="head">
@@ -215,6 +245,7 @@ export function App() {
           </header>
           <SettingsForm settings={settings} locked={items.length > 0} onSaved={() => refresh('Réglages enregistrés.')} />
           <Sellers {...{ sellers, refresh }} />
+          <Drawers {...{ drawers, refresh }} />
           <Devices hasSellers={sellers.length > 0} timeZone={settings.timeZone} refresh={refresh} />
           <section className="panel">
             <h2>Sauvegarde</h2>

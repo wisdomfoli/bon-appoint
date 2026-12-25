@@ -2,20 +2,22 @@ import { StorefrontIcon } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import { account, commerces, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
+import photo from './connexion.webp'
 
 const token = () => location.hash.slice(1)
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <main className="lock">
-      <header>
-        <span className="logo">
-          <StorefrontIcon aria-hidden />
-        </span>
-        <p className="brand">Bon Appoint</p>
-        <p>Vos ventes, votre stock et vos factures, pour tous vos commerces.</p>
-      </header>
+      <img src={photo} alt="" />
       <div className="form">
+        <header>
+          <span className="logo">
+            <StorefrontIcon aria-hidden />
+          </span>
+          <p className="brand">Bon Appoint</p>
+          <p>Vos ventes, votre stock et vos factures, pour tous vos commerces.</p>
+        </header>
         <h1>{title}</h1>
         {children}
       </div>

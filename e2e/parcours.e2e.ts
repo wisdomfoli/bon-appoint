@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { data, port } from '../playwright.config.ts'
 
+// Chaque parcours reprend le compte et les commerces du précédent.
+test.describe.configure({ mode: 'serial' })
+
 const EMAIL = 'ama@essai.test'
 let password = 'mangue-verte-42'
 
@@ -104,10 +107,10 @@ test('du premier lancement à l’avoir', async ({ page }) => {
   // Annulation avec retour en stock.
   await page.getByRole('button', { name: 'Ventes' }).click()
   await page.getByRole('button', { name: /F-\d{4}-0001/ }).click()
-  await page.getByRole('button', { name: 'Annuler cette facture' }).click()
+  await page.getByRole('button', { name: 'Annuler ou rendre des articles' }).click()
   await page.getByLabel('Raison').fill('Essai')
   await page.getByRole('button', { name: "Créer l'avoir" }).click()
-  await expect(page.getByText('Facture annulée, avoir créé.')).toBeVisible()
+  await expect(page.getByText('Avoir créé.')).toBeVisible()
   await page.getByRole('dialog', { name: /Avoir A-\d{4}-0001/ }).getByRole('button', { name: 'Fermer' }).click()
   await page.getByRole('button', { name: 'Caisse', exact: true }).click()
   await expect(savon).toContainText(`Reste ${stock}`)
@@ -211,7 +214,7 @@ test('remise, clôture et codes vendeurs', async ({ page }) => {
   await page.getByRole('button', { name: 'Ventes' }).click()
   await page.getByRole('button', { name: /^F-\d{4}-0003$/ }).click()
   await expect(page.getByRole('button', { name: 'Imprimer le ticket' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Annuler cette facture' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Annuler ou rendre des articles' })).toBeHidden()
 })
 
 test('un deuxième commerce a ses propres articles et vendeurs', async ({ page }) => {
@@ -327,4 +330,100 @@ test("un appareil autorisé n'ouvre que sa caisse, jusqu'à ce qu'on le retire",
   await expect(tablet.getByText("Cet appareil n'est plus autorisé.")).toBeVisible()
   await tablet.getByRole('link', { name: 'Propriétaire ? Se connecter' }).click()
   await expect(tablet.getByRole('heading', { name: 'Connexion' })).toBeVisible()
+})
+
+test('paiement partagé, crédit, retour partiel, bénéfice et deux tiroirs', async ({ page }) => {
+  await signIn(page)
+  await page.getByRole('button', { name: 'Ajouter un commerce' }).click()
+  await page.getByRole('radio', { name: 'Boutique' }).check()
+  await page.getByLabel('Nom du commerce').fill('Boutique Neuve')
+  await page.getByLabel("Ajouter des articles d'exemple").check()
+  await page.getByRole('button', { name: 'Ouvrir la caisse' }).click()
+  await page.getByRole('button', { name: 'Stock', exact: true }).click()
+  await page.getByRole('button', { name: /Savon/ }).click()
+  await page.getByLabel("Prix d'achat hors TVA").fill('200')
+  await page.getByRole('button', { name: "Enregistrer l'article" }).click()
+  await page.getByRole('button', { name: 'Réglages' }).click()
+  await page.getByRole('button', { name: 'Ajouter un tiroir' }).click()
+  await page.getByLabel('Nom', { exact: true }).fill('Terrasse')
+  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
+  await expect(page.getByText('Tiroir ajouté.')).toBeVisible()
+
+  // Trois savons à 350 F : 500 en espèces, 300 en TMoney, le reste à crédit.
+  await page.getByRole('button', { name: 'Caisse', exact: true }).click()
+  const savon = page.getByRole('region', { name: 'Articles' }).getByRole('button', { name: /Savon/ })
+  for (let i = 0; i < 3; i++) await savon.click()
+  await page.getByRole('button', { name: 'Encaisser' }).click()
+  const pay = page.getByRole('dialog', { name: /Encaisser 1.050/ })
+  await pay.getByRole('radio', { name: 'Partagé' }).check()
+  await pay.getByRole('textbox', { name: 'Espèces' }).fill('500')
+  await pay.getByRole('textbox', { name: 'TMoney' }).fill('300')
+  await expect(pay.getByText('Il manque 250 F CFA')).toBeVisible()
+  await pay.getByRole('button', { name: 'Le reste en À crédit' }).click()
+  await expect(pay.getByRole('button', { name: 'Valider le paiement' })).toBeDisabled()
+  await pay.getByLabel('Nom du client').fill('Ama Kossi')
+  await pay.getByLabel('Tiroir-caisse').selectOption('Terrasse')
+  await pay.getByRole('button', { name: 'Valider le paiement' }).click()
+  const invoice = page.getByRole('dialog', { name: /Facture F-/ })
+  await expect(invoice.getByText('Reste dû, à crédit').first()).toBeVisible()
+  await invoice.getByRole('button', { name: 'Vente suivante' }).click()
+
+  await page.getByRole('button', { name: 'Ventes' }).click()
+  await expect(page.getByText('Bénéfice', { exact: true })).toBeVisible()
+  await expect(page.getByRole('definition').filter({ hasText: '450 F CFA' })).toBeVisible()
+  await page.getByRole('button', { name: 'Encaisser un remboursement de Ama Kossi' }).click()
+  await page.getByLabel('Montant remboursé').fill('100')
+  await page.getByRole('button', { name: 'Enregistrer le remboursement' }).click()
+  await expect(page.getByText('doit 150 F CFA', { exact: true })).toBeVisible()
+
+  // Un savon rendu : la dette baisse d'abord, puis les espèces.
+  await page.getByRole('button', { name: /^F-/ }).click()
+  await page.getByRole('button', { name: 'Annuler ou rendre des articles' }).click()
+  await page.getByRole('radio', { name: 'Certains articles' }).check()
+  await page.getByLabel(/^Savon/).fill('4')
+  await page.getByLabel('Raison').fill('Abîmé')
+  await page.getByRole('button', { name: "Créer l'avoir" }).click()
+  await expect(page.getByText('au plus 3')).toBeVisible()
+  await page.getByLabel(/^Savon/).fill('1')
+  await page.getByRole('button', { name: "Créer l'avoir" }).click()
+  const credit = page.getByRole('dialog', { name: /Avoir A-/ })
+  await expect(credit.getByText('Déduit du crédit').first()).toBeVisible()
+  await credit.getByRole('button', { name: 'Fermer' }).click()
+  await expect(page.getByText('retour partiel')).toBeVisible()
+  await expect(page.getByText('doit 150 F CFA', { exact: true })).toHaveCount(0)
+
+  // 500 + 100 encaissés, 200 rendus.
+  await page.getByRole('button', { name: 'Clôturer la caisse' }).click()
+  const closing = page.getByRole('dialog', { name: 'Clôturer la caisse' })
+  await expect(closing.getByRole('definition').first()).toHaveText('400 F CFA')
+  await closing.getByLabel('Tiroir-caisse').selectOption('Caisse principale')
+  await expect(closing.getByRole('definition').first()).toHaveText('0 F CFA')
+})
+
+test('sans connexion, la caisse se rouvre, vend, puis envoie la vente', async ({ page, context }) => {
+  await signIn(page)
+  await page.getByRole('link', { name: 'Boutique Neuve' }).click()
+  const savon = page.getByRole('region', { name: 'Articles' }).getByRole('button', { name: /Savon/ })
+  await expect(savon).toBeVisible()
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByText('Pas de connexion.')).toBeVisible()
+  await savon.click()
+  await page.getByRole('button', { name: 'Encaisser' }).click()
+  await page.getByRole('radio', { name: 'Flooz' }).check()
+  await page.getByRole('button', { name: 'Valider le paiement' }).click()
+  const ticket = page.getByRole('dialog', { name: /Ticket provisoire [0-9A-F]{8}/ })
+  const reference = (await ticket.getByRole('heading').first().innerText()).slice(-8)
+  await ticket.getByRole('button', { name: 'Vente suivante' }).click()
+  await expect(page.getByText('1 vente à envoyer.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('1 vente à envoyer.')).toBeVisible()
+
+  await context.setOffline(false)
+  await expect(page.getByText('Vente envoyée.')).toBeVisible()
+  await expect(page.getByText('à envoyer')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Ventes' }).click()
+  await page.getByRole('button', { name: /^F-\d{4}-0002$/ }).click()
+  await expect(page.getByText(`Ticket provisoire ${reference}`).first()).toBeVisible()
 })

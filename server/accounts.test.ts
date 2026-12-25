@@ -108,6 +108,7 @@ const ROUTES = [
   'PUT /settings', 'GET /backup', 'POST /items', 'PUT /items/1', 'DELETE /items/1', 'GET /items/1/moves', 'POST /stock',
   'POST /orders', 'DELETE /orders/1', 'GET /sales?from=2026-01-01&to=2026-12-31', 'POST /sales', 'POST /sales/1/refund',
   'GET /closings?from=2026-01-01&to=2026-12-31', 'GET /closings/next', 'POST /closings',
+  'POST /customers/1/payments', 'GET /repayments?from=2026-01-01&to=2026-12-31', 'POST /drawers', 'PUT /drawers/1', 'DELETE /drawers/1',
   'GET /devices', 'POST /devices/code', 'DELETE /devices/1',
 ]
 

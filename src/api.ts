@@ -3,6 +3,9 @@ import { download } from './export.ts'
 
 export class ApiError extends Error {
   shortages?: Shortage[]
+  status?: number
+  /** Aucune réponse du serveur : coupure, ou serveur arrêté. */
+  offline?: boolean
 }
 
 /** Le commerce ouvert vient de l'adresse de la page : /commerces/3f9c… Vide sur « Mes commerces ». */
@@ -31,6 +34,8 @@ async function send(method: string, url: string, body?: unknown): Promise<Respon
     method,
     headers: { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
+    // Un réseau très lent ne doit pas bloquer la vente. Une photo peut prendre plus de temps.
+    signal: /\/(sales|state)$/.test(url) ? AbortSignal.timeout(10_000) : undefined,
   }).catch(() => null)
   if (res?.ok) return res
   const data = await res?.json().catch(() => null)
@@ -41,10 +46,13 @@ async function send(method: string, url: string, body?: unknown): Promise<Respon
     window.dispatchEvent(new Event(data?.compte ? 'compte-deconnecte' : data?.appareil ? 'appareil-retire' : 'caisse-verrouillee'))
   const err = new ApiError(data?.error ?? SILENT)
   err.shortages = data?.shortages
+  err.status = res?.status
+  // Un hébergeur dont le serveur est arrêté répond lui-même par une page 502, 503 ou 504.
+  err.offline = !res || (!data && res.status >= 502 && res.status <= 504)
   throw err
 }
 
-const SILENT = 'La caisse ne répond pas. Vérifiez que le programme est lancé, puis réessayez.'
+const SILENT = 'La caisse ne répond pas. Vérifiez la connexion, puis réessayez.'
 const REFUSALS: Record<string, string> = {
   INVITATION: 'Cette invitation a expiré, ou elle a été envoyée à une autre adresse.',
   INVALID_EMAIL: 'Cette adresse mail est incomplète.',

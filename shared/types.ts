@@ -4,12 +4,16 @@
 
 export const BUSINESS_TYPES = ['boutique', 'restaurant', 'services'] as const
 export const CURRENCIES = ['XOF', 'XAF', 'EUR', 'CAD', 'CHF', 'MAD'] as const
-export const PAYMENTS = ['especes', 'mobile', 'carte'] as const
+/** « mobile » : un autre opérateur, ou une vente d'avant le choix de l'opérateur. */
+export const PAYMENTS = ['especes', 'tmoney', 'flooz', 'mobile', 'carte', 'credit'] as const
 export const STOCK_ACTIONS = ['reception', 'perte', 'inventaire'] as const
 
 export type BusinessType = (typeof BUSINESS_TYPES)[number]
 export type Currency = (typeof CURRENCIES)[number]
 export type Payment = (typeof PAYMENTS)[number]
+export type PaymentPart = { method: Payment; amount: number }
+/** Sans montant, cette part prend tout ce qui reste à payer. Des espèces données en trop sont rendues. */
+export type PaymentInput = { method: Payment; amount?: number }
 export type StockAction = (typeof STOCK_ACTIONS)[number]
 
 export type Settings = {
@@ -39,6 +43,8 @@ export type ItemInput = {
   image: string
   barcode: string
   price: number
+  /** Prix d'achat d'une unité. Vide s'il est inconnu, ou caché à un vendeur. */
+  cost: number | null
   tax: number
   unit: string
   sellable: boolean
@@ -66,13 +72,19 @@ export type State = {
   orders: OpenOrder[]
   sellers: Seller[]
   me: Seller | null
+  customers: Customer[]
+  drawers: Drawer[]
   /** Ouvert par un appareil autorisé, sans le compte du propriétaire. */
   device: boolean
 }
+/** `owed` : ce que le client doit encore. */
+export type Customer = { id: number; name: string; owed: number }
+export type Drawer = { id: number; name: string }
 export type Device = { id: number; name: string; seenAt: string; current: boolean }
 
 /** `total` est le montant payé : prix × quantité, moins la remise de la ligne et sa part de la remise sur le total. */
 export type SaleLine = {
+  id: number
   name: string
   unit: string
   qty: number
@@ -81,6 +93,10 @@ export type SaleLine = {
   discount: number
   share: number
   total: number
+  /** Quantité déjà rendue par le client. */
+  returned: number
+  /** Coût d'achat de la ligne au jour de la vente. Vide s'il est inconnu, ou caché à un vendeur. */
+  cost: number | null
 }
 
 export type Sale = {
@@ -89,7 +105,8 @@ export type Sale = {
   number: string
   label: string
   customer: string
-  payment: Payment
+  payments: PaymentPart[]
+  /** Total payé, plus la monnaie rendue. */
   received: number
   total: number
   paidAt: string
@@ -97,7 +114,10 @@ export type Sale = {
   seller: string
   issuer: Settings
   refundOf: string | null
+  /** Numéros des avoirs, séparés par une virgule. */
   refundedBy: string | null
+  /** Référence du ticket provisoire, si la vente a été faite sans connexion. */
+  offline: string
   lines: SaleLine[]
 }
 
@@ -112,7 +132,7 @@ export type StockMove = {
 }
 
 /** Ce que la caisse attend depuis la dernière clôture. */
-export type NextClosing = { previousId: number; since: string | null; lastSaleId: number; opening: number; cash: number }
+export type NextClosing = { previousId: number; since: string | null; lastPaymentId: number; opening: number; cash: number }
 export type Closing = {
   id: number
   closedAt: string
@@ -122,7 +142,11 @@ export type Closing = {
   kept: number
   note: string
   seller: string
+  drawer: string
 }
+
+/** Un client rembourse tout ou partie de son crédit. */
+export type Repayment = PaymentPart & { id: number; customer: string; paidAt: string; seller: string }
 
 /** `type` est vide tant que le commerce n'est pas réglé. */
 export type CommerceSummary = {

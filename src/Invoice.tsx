@@ -8,10 +8,13 @@ import { dateTime, money, PAYMENT_NAMES, percent, qtyUnit } from './format.ts'
 
 type Format = 'a4' | 'rouleau'
 
+export const isCancelled = (sale: Sale) => !!sale.refundedBy && sale.lines.every((l) => l.returned >= l.qty)
+
 function Paper({ sale, format }: { sale: Sale; format: Format }) {
   const { issuer } = sale
   const fmt = (amount: number) => money(amount, issuer.currency)
   const discount = sale.lines.reduce((sum, l) => sum + l.share, 0)
+  const change = sale.received - sale.total
   const taxes = taxBreakdown(sale.lines).filter((t) => t.rate > 0)
   return (
     <article className={`paper ${format}`}>
@@ -25,12 +28,13 @@ function Paper({ sale, format }: { sale: Sale; format: Format }) {
       <div className="meta">
         <p>
           <b>
-            {sale.kind === 'avoir' ? 'Avoir' : 'Facture'} {sale.number}
+            {sale.number ? `${sale.kind === 'avoir' ? 'Avoir' : 'Facture'} ${sale.number}` : `Ticket provisoire ${sale.offline}`}
           </b>
         </p>
+        {sale.number && sale.offline && <p>Ticket provisoire {sale.offline}</p>}
         <p>{dateTime(sale.paidAt, issuer.timeZone)}</p>
-        {sale.refundOf && <p>Annule la facture {sale.refundOf}</p>}
-        {sale.refundedBy && <p>Annulée par l'avoir {sale.refundedBy}</p>}
+        {sale.refundOf && <p>Sur la facture {sale.refundOf}</p>}
+        {sale.refundedBy && <p>{isCancelled(sale) ? 'Annulée par' : 'Retour partiel :'} {sale.refundedBy}</p>}
         {sale.note && <p>Motif : {sale.note}</p>}
         {sale.seller && <p>Servi par {sale.seller}</p>}
         {sale.customer && <p>Client : {sale.customer}</p>}
@@ -84,14 +88,20 @@ function Paper({ sale, format }: { sale: Sale; format: Format }) {
             <dd>{fmt(t.tax)}</dd>
           </div>
         ))}
-        <div>
-          <dt>{sale.kind === 'avoir' ? 'À rembourser en' : 'Payé en'}</dt>
-          <dd>{PAYMENT_NAMES[sale.payment].toLocaleLowerCase('fr')}</dd>
-        </div>
-        {sale.received > sale.total && (
+        {sale.payments.map((p) => (
+          <div key={p.method}>
+            <dt>
+              {p.method === 'credit'
+                ? sale.kind === 'avoir' ? 'Déduit du crédit' : 'Reste dû, à crédit'
+                : `${sale.kind === 'avoir' ? 'Rendu' : 'Payé'} : ${PAYMENT_NAMES[p.method]}`}
+            </dt>
+            <dd>{fmt(p.amount)}</dd>
+          </div>
+        ))}
+        {change > 0 && (
           <div>
-            <dt>Reçu {fmt(sale.received)}, rendu</dt>
-            <dd>{fmt(sale.received - sale.total)}</dd>
+            <dt>Reçu {fmt((sale.payments.find((p) => p.method === 'especes')?.amount ?? 0) + change)}, rendu</dt>
+            <dd>{fmt(change)}</dd>
           </div>
         )}
       </dl>

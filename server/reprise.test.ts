@@ -37,7 +37,7 @@ async function oldTill() {
   const item = (await get<State>(`/${id}/state`, kofi)).items.find((i) => i.name === 'Savon')!
   const sell = (qty: number) =>
     send<Sale>('POST', '/sales', {
-      requestId: randomUUID(), label: '', customer: 'Afi', payment: 'carte', received: 0, lines: [{ itemId: item.id, qty }], allowShortage: false,
+      requestId: randomUUID(), label: '', customer: 'Afi', payments: [{ method: 'carte' }], lines: [{ itemId: item.id, qty }], allowShortage: false,
     })
   await sell(1000)
   await send('POST', `/sales/${(await sell(2000)).id}/refund`, { requestId: randomUUID(), note: 'x', restock: true })
@@ -66,7 +66,7 @@ test('une base existante arrive dans le compte avec les mêmes ventes, et reste 
   const state = await get<State>(`/${id}/state`, boss)
   expect(state.settings).toMatchObject({ name: 'ezazozo', timeZone: localZone() })
   const body = {
-    requestId: randomUUID(), label: '', customer: '', payment: 'carte', received: 0,
+    requestId: randomUUID(), label: '', customer: '', payments: [{ method: 'carte' }],
     lines: [{ itemId: state.items.find((i) => i.name === 'Savon')!.id, qty: 1000 }], allowShortage: false,
   }
   const sale = (await t.call<Sale>('POST', `/commerces/${id}/sales`, body, boss)).body

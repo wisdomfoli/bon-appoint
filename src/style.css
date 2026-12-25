@@ -836,21 +836,36 @@ p.total {
   font-weight: 600;
 }
 .day {
-  display: grid;
-  grid-template-columns: 1.4fr repeat(3, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
   border: 1px solid var(--line);
   border-radius: 12px;
+  background: var(--line);
+  overflow: hidden;
 }
 .day div {
   display: grid;
+  flex: 1 1 10rem;
   grid-template-columns: auto 1fr;
-  align-content: end;
+  align-content: start;
   align-items: center;
   gap: 0.35rem 0.5rem;
   padding: 1.25rem 1.5rem;
+  background: #fff;
 }
-.day div + div {
-  border-left: 1px solid var(--line);
+.day div:first-child {
+  flex-basis: 15rem;
+}
+.day .mark {
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+}
+.day small {
+  grid-column: 1 / -1;
+  color: var(--soft);
 }
 .day :is(dt, svg) {
   color: var(--soft);
@@ -1115,6 +1130,58 @@ legend {
 .paid svg {
   font-size: 1.5rem;
 }
+.mark {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.paid.waiting {
+  color: inherit;
+  font-size: 1rem;
+}
+/* Une ligne par moyen de paiement, ou par article rendu */
+.shares {
+  display: grid;
+}
+.shares div {
+  display: grid;
+  grid-template-columns: 1fr auto clamp(6rem, 25vw, 8rem);
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+}
+.form .shares label {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  overflow-wrap: anywhere;
+}
+.shares svg {
+  font-size: 1.35rem;
+}
+.shares input {
+  grid-column: 3;
+  text-align: right;
+}
+.offline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.6rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--canvas);
+  font-weight: 600;
+}
+.offline svg {
+  flex: none;
+  font-size: 1.25rem;
+}
 .recipe {
   display: grid;
   gap: 0.5rem;
@@ -1344,40 +1411,44 @@ summary + .form {
   grid-template-columns: 1fr 1fr;
   min-height: 100dvh;
 }
+/* Hauteur fixée par la fenêtre : la photo ne doit pas étirer la page. */
+.lock > img {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100dvh;
+  object-fit: cover;
+}
 /* L'enseigne : on doit savoir d'un coup d'œil à quel commerce est la caisse. */
-.lock > header {
+.lock header {
   display: grid;
-  align-content: center;
-  gap: 0.35rem;
-  padding: 2rem clamp(1.5rem, 5vw, 4rem);
-  background: var(--ink);
-  color: #fff;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 1rem;
+  margin-bottom: 1rem;
   overflow-wrap: anywhere;
 }
 .lock .logo {
   display: grid;
-  width: 5.5rem;
-  height: 5.5rem;
-  margin: 0 0 1.25rem;
-  border-radius: 16px;
-  background: #fff;
-  color: var(--ink);
+  grid-row: span 2;
+  width: 4rem;
+  height: 4rem;
+  margin: 0;
+  border-radius: 14px;
 }
 .lock .logo svg {
-  font-size: 3rem;
+  font-size: 2rem;
 }
-.lock h1 {
-  margin-bottom: 0.5rem;
-  font-size: clamp(2.25rem, 5vw, 3.75rem);
-  line-height: 1.1;
-}
-.lock header p {
-  font-size: 1.125rem;
-}
-.lock .brand {
-  font-size: clamp(2rem, 4vw, 3rem);
+.lock header :is(h1, .brand) {
+  align-self: end;
+  margin: 0;
+  font-size: 1.75rem;
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1.15;
+}
+.lock header p:last-child {
+  align-self: start;
+  color: var(--soft);
 }
 .lock div.form h1 {
   margin: 0;
@@ -1411,16 +1482,10 @@ summary + .form {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
   }
-  .lock > header {
-    padding: 1.5rem;
-  }
-  .lock .logo {
-    width: 4rem;
-    height: 4rem;
-    margin-bottom: 0.75rem;
-  }
-  .lock .logo svg {
-    font-size: 2.25rem;
+  .lock > img {
+    position: static;
+    height: 26dvh;
+    object-position: 50% 78%;
   }
   .lock .form {
     align-content: start;
@@ -1602,15 +1667,8 @@ dialog:has(> .confirm) {
 }
 
 @media (max-width: 64rem) {
-  .day {
-    grid-template-columns: repeat(3, 1fr);
-  }
   .day div:first-child {
-    grid-column: 1 / -1;
-    border-bottom: 1px solid var(--line);
-  }
-  .day div:nth-child(2) {
-    border-left: 0;
+    flex-basis: 100%;
   }
 }
 @media (max-width: 56rem) {

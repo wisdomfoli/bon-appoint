@@ -86,7 +86,7 @@ test("un appareil retiré est bloqué à l'appel suivant, même avec un vendeur 
   expect(list).toMatchObject([{ name: 'Tablette', current: false }, { name: 'Tablette', current: false }])
   const { sellers } = await state(a)
   const seller = (await t.call('POST', `${shop}/login`, { id: sellers[0].id, code: '1234' }, a)).cookie
-  expect((await t.call('GET', `${shop}/closings/next`, undefined, `${a}; ${seller}`)).status).toBe(200)
+  expect((await t.call('GET', `${shop}/closings/next?drawerId=1`, undefined, `${a}; ${seller}`)).status).toBe(200)
 
   expect((await t.call('DELETE', `${shop}/devices/${list[0].id}`, undefined, `${b}; ${boss}`)).status).toBe(200)
   for (const path of ['/state', '/closings/next', '/photos/1'])
@@ -103,7 +103,7 @@ test("sans vendeur enregistré, un appareil vend mais n'a jamais les droits d'un
   const { items, device } = await state(tablet)
   expect(device).toBe(true)
   const item = items.find((i) => i.sellable && !i.recipe.length)!
-  const sale = { requestId: randomUUID(), label: '', customer: '', payment: 'carte', received: 0, lines: [{ itemId: item.id, qty: 1000 }], allowShortage: true }
+  const sale = { requestId: randomUUID(), label: '', customer: '', payments: [{ method: 'carte' }], lines: [{ itemId: item.id, qty: 1000 }], allowShortage: true }
   expect((await t.call('POST', `${shop}/sales`, sale, tablet)).status).toBe(200)
   expect((await t.call('GET', shop + SALES, undefined, tablet)).status).toBe(200)
   for (const [method, path] of [

@@ -1,6 +1,6 @@
 import { taxBreakdown } from '../shared/money.ts'
 import type { Sale } from '../shared/types.ts'
-import { input, moneyFactor, PAYMENT_NAMES } from './format.ts'
+import { input, moneyFactor, paymentText } from './format.ts'
 
 const HEAD = ['Numéro', 'Type', 'Date', 'Heure', 'Client ou commande', 'Vendeur', 'Paiement', 'Remise', 'Total HT', 'TVA', 'Total TTC']
 
@@ -21,7 +21,7 @@ export function salesCsv(sales: Sale[]): string {
       paidAt.toLocaleTimeString('fr', { timeZone, timeStyle: 'short' }),
       cell(s.customer || s.label),
       cell(s.seller),
-      PAYMENT_NAMES[s.payment],
+      paymentText(s.payments),
       amount(s.lines.reduce((sum, l) => sum + l.discount + l.share, 0)),
       amount(net),
       amount(s.total - net),

@@ -9,12 +9,16 @@ export default defineConfig({
   testMatch: '*.e2e.ts',
   forbidOnly: !!process.env.CI,
   reporter: 'list',
+  // Large : une machine occupée ailleurs ne doit pas faire échouer un parcours correct.
+  timeout: 90_000,
+  expect: { timeout: 20_000 },
   // Chrome est déjà sur les machines GitHub : rien à télécharger.
-  use: { baseURL: `http://localhost:${port}`, channel: 'chrome', locale: 'fr-FR', actionTimeout: 10_000 },
+  use: { baseURL: `http://localhost:${port}`, channel: 'chrome', locale: 'fr-FR', timezoneId: 'Africa/Lome', actionTimeout: 20_000 },
   webServer: {
     // Écrit pour marcher aussi dans l'invite de commandes Windows. Les messages envoyés se lisent dans le journal.
     command: `node -e "fs.rmSync('${data}', { recursive: true, force: true }); fs.mkdirSync('${data}')" && npm start > "${data}/journal.txt"`,
     url: `http://localhost:${port}/api/auth/ok`,
+    timeout: 180_000,
     env: { PORT: port, CAISSE_DATA: data },
   },
 })

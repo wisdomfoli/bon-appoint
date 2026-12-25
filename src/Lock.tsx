@@ -2,6 +2,7 @@ import { useState, type MouseEvent } from 'react'
 import type { Seller, Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
+import photo from './connexion.webp'
 import { WORDS } from './format.ts'
 import { TYPE_ICONS } from './icons.ts'
 import { imageUrl } from './images.ts'
@@ -39,15 +40,7 @@ export function Lock({ settings, sellers, device, onOpen, onLeave }: Props) {
   return (
     <>
       <main className="lock">
-        <header>
-          <span className={settings.logo ? 'logo own' : 'logo'}>
-            {settings.logo ? <img src={imageUrl({ image: settings.logo, name: '' })} alt="" /> : <ShopIcon aria-hidden />}
-          </span>
-          <h1>{settings.name}</h1>
-          <p>{WORDS[settings.type].name}</p>
-          {settings.address && <p>{settings.address}</p>}
-          {settings.phone && <p>{settings.phone}</p>}
-        </header>
+        <img src={photo} alt="" />
         <form
           className="form"
           onSubmit={(e) => {
@@ -55,6 +48,13 @@ export function Lock({ settings, sellers, device, onOpen, onLeave }: Props) {
             void open()
           }}
         >
+          <header>
+            <span className={settings.logo ? 'logo own' : 'logo'}>
+              {settings.logo ? <img src={imageUrl({ image: settings.logo, name: '' })} alt="" /> : <ShopIcon aria-hidden />}
+            </span>
+            <h1>{settings.name}</h1>
+            <p>{[WORDS[settings.type].name, settings.address].filter(Boolean).join(', ')}</p>
+          </header>
           <fieldset className="choices two">
             <legend>Qui est à la caisse ?</legend>
             {sellers.map((s) => (

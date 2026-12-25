@@ -1,14 +1,22 @@
 // Serveur complet sur un port libre et un dossier jetable, pour les tests.
 import type { AddressInfo } from 'node:net'
 import { createServer } from 'node:http'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import express from 'express'
 import { openAccounts, type Mail } from './accounts.ts'
 import { openCommerces } from './commerces.ts'
 
 export const PASSWORD = 'mangue-verte-42'
+
+/** Base vide telle que la créait la version d'avant les paiements partagés. */
+export function oldBase(file: string) {
+  const db = new DatabaseSync(file)
+  db.exec(readFileSync(new URL('ancienne-base.sql', import.meta.url), 'utf8'))
+  return db
+}
 
 export async function startTest() {
   const dir = mkdtempSync(join(tmpdir(), 'commerces-'))

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import express, { type ErrorRequestHandler, type NextFunction, type RequestHandler, type Response } from 'express'
 import { z } from 'zod'
 import { dayIn } from '../shared/dates.ts'
-import { BUSINESS_TYPES, CURRENCIES, PAYMENTS, ROLES, STOCK_ACTIONS, type Seller } from '../shared/types.ts'
+import { BUSINESS_TYPES, CURRENCIES, PAYMENTS, ROLES, STOCK_ACTIONS, type Sale, type Seller, type State } from '../shared/types.ts'
 import type { Db } from './db.ts'
 import type { Devices } from './devices.ts'
 import * as staff from './sellers.ts'
@@ -49,6 +49,7 @@ const itemBody = z.object({
   image,
   barcode: text(60),
   price,
+  cost: price.nullable(),
   tax,
   unit: required(20, 'Donnez une unité.'),
   sellable: z.boolean(),
@@ -67,22 +68,45 @@ const lines = z
   .min(1, 'La commande est vide.')
   .max(200)
   .refine((l) => new Set(l.map((x) => x.itemId)).size === l.length, 'Un article apparaît deux fois.')
+const soldLines = z
+  .array(z.object({
+    itemId: id, qty: soldQty, discount,
+    sold: z.object({ name: required(80, 'Donnez un nom.'), unit: required(20, 'Donnez une unité.'), price, tax }).optional(),
+  }))
+  .min(1, 'La commande est vide.')
+  .max(200)
+  .refine((l) => new Set(l.map((x) => x.itemId)).size === l.length, 'Un article apparaît deux fois.')
+const drawerId = id.optional()
 const orderBody = z.object({ id: id.optional(), label: required(60, 'Donnez un nom à la commande.'), lines, discount })
 const payBody = z.object({
   requestId: z.uuid(),
   orderId: id.optional(),
   label: text(60),
   customer: text(200),
-  payment: z.enum(PAYMENTS),
-  received: amount,
-  lines,
+  payments: z
+    .array(z.object({ method: z.enum(PAYMENTS), amount: amount.optional() }))
+    .min(1, 'Choisissez un moyen de paiement.')
+    .refine((p) => new Set(p.map((x) => x.method)).size === p.length, 'Un moyen de paiement apparaît deux fois.')
+    .refine((p) => p.filter((x) => x.amount === undefined).length < 2, 'Donnez le montant de chaque paiement.'),
+  drawerId,
+  lines: soldLines,
   discount,
   allowShortage: z.boolean(),
+  offline: z.object({ ref: z.string().regex(/^[0-9A-F]{8}$/), paidAt: z.iso.datetime(), seller: text(40) }).optional(),
 })
+const repayBody = z.object({
+  requestId: z.uuid(),
+  method: z.enum(PAYMENTS).exclude(['credit']),
+  amount: amount.min(1, 'Donnez un montant.'),
+  drawerId,
+})
+const drawerBody = z.object({ name: required(40, 'Donnez un nom.') })
 const refundBody = z.object({
   requestId: z.uuid(),
   note: required(200, "Indiquez la raison de l'annulation."),
   restock: z.boolean(),
+  lines: z.array(z.object({ lineId: id, qty: soldQty })).max(200).optional(),
+  drawerId,
 })
 const stockBody = z.object({
   action: z.enum(STOCK_ACTIONS),
@@ -91,8 +115,9 @@ const stockBody = z.object({
 })
 
 const closingBody = z.object({
+  drawerId: id,
   previousId: z.int().min(0),
-  lastSaleId: z.int().min(0),
+  lastPaymentId: z.int().min(0),
   opening: amount,
   counted: amount,
   kept: amount,
@@ -166,8 +191,10 @@ export function createApi(db: Db, commerceId: string, devices: Devices) {
   api.get('/state', (_req, res) => {
     const { sellers, me } = res.locals
     const locked = sellers.length > 0 && !me
-    const shown = locked ? { settings: shop.getSettings(db), items: [], orders: [] } : shop.getState(db)
-    res.json({ ...shown, sellers, me, device: !!res.locals.device })
+    const shown: Omit<State, 'sellers' | 'me' | 'device'> = locked ? { settings: shop.getSettings(db), items: [], orders: [], customers: [], drawers: [] } : shop.getState(db)
+    // Les prix d'achat ne regardent que le gérant.
+    const items = isManager(res) ? shown.items : shown.items.map((i) => ({ ...i, cost: null }))
+    res.json({ ...shown, items, sellers, me, device: !!res.locals.device })
   })
   // Une photo remplacée change de numéro : le navigateur peut garder l'ancienne sans risque.
   api.get('/photos/:id', (req, res) =>
@@ -176,6 +203,9 @@ export function createApi(db: Db, commerceId: string, devices: Devices) {
       .set('Cache-Control', 'private, max-age=31536000, immutable')
       .send(shop.getPhoto(db, id.parse(req.params.id))),
   )
+  const forReader = (res: Response, sale: Sale): Sale =>
+    isManager(res) ? sale : { ...sale, lines: sale.lines.map((l) => ({ ...l, cost: null })) }
+
   api.post('/login', async (req, res) => {
     // Code oublié : le propriétaire entre avec le mot de passe de son compte, jamais depuis un appareil autorisé.
     if (req.body?.password !== undefined) {
@@ -265,18 +295,40 @@ export function createApi(db: Db, commerceId: string, devices: Devices) {
 
   api.get('/sales', (req, res) => {
     const { from, to } = period.parse(req.query)
-    res.json(shop.getSales(db, from, to))
+    res.json(shop.getSales(db, from, to).map((s) => forReader(res, s)))
   })
-  api.post('/sales', (req, res) => void res.json(shop.pay(db, payBody.parse(req.body), seller(res))))
+  api.post('/sales', (req, res) => void res.json(forReader(res, shop.pay(db, payBody.parse(req.body), seller(res)))))
   api.post('/sales/:id/refund', manager, (req, res) =>
     void res.json(shop.refund(db, id.parse(req.params.id), refundBody.parse(req.body), seller(res))),
   )
+
+  api.post('/customers/:id/payments', (req, res) => {
+    shop.repay(db, id.parse(req.params.id), repayBody.parse(req.body), seller(res))
+    res.status(201).json({})
+  })
+  api.get('/repayments', (req, res) => {
+    const { from, to } = period.parse(req.query)
+    res.json(shop.getRepayments(db, from, to))
+  })
+
+  api.post('/drawers', manager, (req, res) => {
+    shop.addDrawer(db, drawerBody.parse(req.body).name)
+    res.status(201).json({})
+  })
+  api.put('/drawers/:id', manager, (req, res) => {
+    shop.renameDrawer(db, id.parse(req.params.id), drawerBody.parse(req.body).name)
+    res.json({})
+  })
+  api.delete('/drawers/:id', manager, (req, res) => {
+    shop.removeDrawer(db, id.parse(req.params.id))
+    res.json({})
+  })
 
   api.get('/closings', (req, res) => {
     const { from, to } = period.parse(req.query)
     res.json(shop.getClosings(db, from, to))
   })
-  api.get('/closings/next', (_req, res) => void res.json(shop.nextClosing(db)))
+  api.get('/closings/next', (req, res) => void res.json(shop.nextClosing(db, id.parse(req.query.drawerId))))
   api.post('/closings', (req, res) => {
     shop.closeTill(db, closingBody.parse(req.body), seller(res), isManager(res))
     res.status(201).json({})

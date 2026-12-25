@@ -1,47 +1,56 @@
-import { CalendarBlankIcon, CoinsIcon, FileXlsIcon, WalletIcon } from '@phosphor-icons/react'
+import { CalendarBlankIcon, CoinsIcon, FileXlsIcon, TrendUpIcon, WalletIcon } from '@phosphor-icons/react'
 import flatpickr from 'flatpickr'
 import 'flatpickr/dist/flatpickr.min.css'
 import { French } from 'flatpickr/dist/l10n/fr.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { dayIn } from '../shared/dates.ts'
-import { PAYMENTS, type Closing, type Sale, type Settings } from '../shared/types.ts'
+import { PAYMENTS, type Closing, type Customer, type Drawer, type Repayment, type Sale, type Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
-import { BusyButton } from './BusyButton.tsx'
 import { ClosingDialog } from './ClosingDialog.tsx'
+import { Credits } from './Credits.tsx'
 import { Dialog } from './Dialog.tsx'
 import { bestSellers, download, salesCsv } from './export.ts'
-import { dateTime, dayTime, gap, isoDay, money, PAYMENT_NAMES, periodOf, PERIODS, qtyUnit, time } from './format.ts'
-import { PAYMENT_ICONS } from './icons.ts'
-import { Invoice } from './Invoice.tsx'
+import { dateTime, dayTime, gap, isoDay, money, PAYMENT_NAMES, paymentText, periodOf, PERIODS, profit, qtyUnit, time } from './format.ts'
+import { Invoice, isCancelled } from './Invoice.tsx'
+import { pendingSales } from './offline.ts'
+import { PaymentMark } from './Payments.tsx'
+import { RefundForm } from './RefundForm.tsx'
 
 const today = (timeZone: string) => dayIn(timeZone)(new Date().toISOString())
 const noon = (day: string) => new Date(`${day}T12:00`)
 const longDay = (day: string) => noon(day).toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' })
 
-type Props = { settings: Settings; refresh: (done?: string) => Promise<void>; isManager: boolean }
+type Props = {
+  settings: Settings
+  customers: Customer[]
+  drawers: Drawer[]
+  refresh: (done?: string) => Promise<void>
+  isManager: boolean
+}
 
-export function Sales({ settings, refresh, isManager }: Props) {
+export function Sales({ settings, customers, drawers, refresh, isManager }: Props) {
   const [day, setDay] = useState(() => today(settings.timeZone))
   const [period, setPeriod] = useState<keyof typeof PERIODS>('jour')
   const { from, to } = periodOf(period, day)
   const [closings, setClosings] = useState<Closing[]>([])
+  const [repayments, setRepayments] = useState<Repayment[]>([])
   const [closing, setClosing] = useState(false)
   const [sales, setSales] = useState<Sale[] | null>(null)
   const [selected, setSelected] = useState<Sale | null>(null)
   const [cancelling, setCancelling] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [requestId, setRequestId] = useState('')
   const [error, setError] = useState('')
   const fmt = (amount: number) => money(amount, settings.currency)
 
   const load = useCallback(async () => {
     try {
-      const [list, closed] = await Promise.all([
+      const [list, closed, repaid] = await Promise.all([
         api<Sale[]>('GET', `/sales?from=${from}&to=${to}`),
         api<Closing[]>('GET', `/closings?from=${from}&to=${to}`),
+        api<Repayment[]>('GET', `/repayments?from=${from}&to=${to}`),
       ])
       setSales(list)
       setClosings(closed)
+      setRepayments(repaid)
       setError('')
     } catch (err) {
       setError(message(err))
@@ -69,29 +78,15 @@ export function Sales({ settings, refresh, isManager }: Props) {
   const close = () => {
     setSelected(null)
     setCancelling(false)
-    setError('')
-  }
-
-  async function cancel(form: FormData) {
-    setBusy(true)
-    try {
-      const credit = await api<Sale>('POST', `/sales/${selected!.id}/refund`, {
-        requestId,
-        note: String(form.get('note')),
-        restock: form.has('restock'),
-      })
-      setCancelling(false)
-      setSelected(credit)
-      await Promise.all([load(), refresh('Facture annulée, avoir créé.')])
-    } catch (err) {
-      setError(message(err))
-    } finally {
-      setBusy(false)
-    }
   }
 
   const best = bestSellers(sales ?? [])
-  const total = (list: Sale[]) => list.reduce((sum, s) => sum + s.total, 0)
+  const total = (sales ?? []).reduce((sum, s) => sum + s.total, 0)
+  const paidIn = (method: string) => (sales ?? []).flatMap((s) => s.payments).reduce((sum, p) => sum + (p.method === method ? p.amount : 0), 0)
+  const used = PAYMENTS.map((p) => [p, paidIn(p)] as const).filter(([p, amount]) => amount || p === 'especes')
+  const earned = profit(sales ?? [])
+  // Sans aucun prix d'achat, un bénéfice de zéro serait faux.
+  const showProfit = isManager && (sales ?? []).some((s) => s.lines.some((l) => l.cost !== null))
   return (
     <main className="page">
       <div className="head">
@@ -123,7 +118,7 @@ export function Sales({ settings, refresh, isManager }: Props) {
           Du {longDay(from)} au {longDay(to)}
         </p>
       )}
-      {error && !selected && (
+      {error && (
         <p className="error" role="alert">
           {error}
         </p>
@@ -135,18 +130,26 @@ export function Sales({ settings, refresh, isManager }: Props) {
             <div>
               <WalletIcon aria-hidden />
               <dt>Total {period === 'jour' ? 'du jour' : period === 'mois' ? 'du mois' : 'de la semaine'}</dt>
-              <dd>{fmt(total(sales))}</dd>
+              <dd>{fmt(total)}</dd>
             </div>
-            {PAYMENTS.map((p) => {
-              const PaymentIcon = PAYMENT_ICONS[p]
-              return (
-                <div key={p}>
-                  <PaymentIcon aria-hidden />
-                  <dt>{PAYMENT_NAMES[p]}</dt>
-                  <dd>{fmt(total(sales.filter((s) => s.payment === p)))}</dd>
-                </div>
-              )
-            })}
+            {showProfit && (
+              <div>
+                <TrendUpIcon aria-hidden />
+                <dt>Bénéfice</dt>
+                <dd>{fmt(earned.amount)}</dd>
+                <small>
+                  hors TVA
+                  {earned.unknown > 0 && `, sans ${earned.unknown} ${earned.unknown > 1 ? 'lignes' : 'ligne'} au prix d'achat inconnu`}
+                </small>
+              </div>
+            )}
+            {used.map(([p, amount]) => (
+              <div key={p}>
+                <PaymentMark method={p} />
+                <dt>{PAYMENT_NAMES[p]}</dt>
+                <dd>{fmt(amount)}</dd>
+              </div>
+            ))}
           </dl>
           {best.length > 0 && (
             <section className="best">
@@ -175,18 +178,18 @@ export function Sales({ settings, refresh, isManager }: Props) {
               </thead>
               <tbody>
                 {sales.map((s) => (
-                  <tr key={s.id} className={s.refundedBy ? 'cancelled' : undefined}>
+                  <tr key={s.id} className={isCancelled(s) ? 'cancelled' : undefined}>
                     <td className="number">
                       <button className="link" onClick={() => setSelected(s)}>
                         {s.number}
                       </button>
-                      {s.refundedBy && <small> annulée</small>}
+                      {s.refundedBy && <small> {isCancelled(s) ? 'annulée' : 'retour partiel'}</small>}
                     </td>
                     <td className="extra">{period === 'jour' ? time(s.paidAt, timeZone) : dayTime(s.paidAt, timeZone)}</td>
                     <td>
                       {s.customer || s.label} {s.seller && <small className="by">par {s.seller}</small>}
                     </td>
-                    <td className="extra">{PAYMENT_NAMES[s.payment]}</td>
+                    <td className="extra">{paymentText(s.payments)}</td>
                     <td className="num">{fmt(s.total)}</td>
                   </tr>
                 ))}
@@ -195,6 +198,12 @@ export function Sales({ settings, refresh, isManager }: Props) {
           </div>
         </>
       )}
+      <Credits
+        {...{ settings, customers, drawers, repayments }}
+        onSaved={async () => {
+          await Promise.all([load(), refresh('Remboursement enregistré.')])
+        }}
+      />
       {closings.length > 0 && (
         <section className="closings">
           <h2>Clôtures</h2>
@@ -214,7 +223,7 @@ export function Sales({ settings, refresh, isManager }: Props) {
                   return (
                     <tr key={c.id}>
                       <td>
-                        {dateTime(c.closedAt, timeZone)} {c.seller && <small>par {c.seller}</small>}{' '}
+                        {dateTime(c.closedAt, timeZone)} {(drawers.length > 1 || c.drawer !== drawers[0]?.name) && <small>{c.drawer}</small>} {c.seller && <small>par {c.seller}</small>}{' '}
                         {c.counted > c.kept && <small>{fmt(c.counted - c.kept)} retirés</small>} {c.note && <small>« {c.note} »</small>}
                       </td>
                       <td className="num extra">{fmt(c.opening + c.cash)}</td>
@@ -232,8 +241,8 @@ export function Sales({ settings, refresh, isManager }: Props) {
       )}
       {closing && (
         <ClosingDialog
-          settings={settings}
-          isManager={isManager}
+          {...{ settings, drawers, isManager }}
+          waiting={pendingSales().length}
           onSaved={async () => {
             await Promise.all([load(), refresh('Clôture enregistrée.')])
           }}
@@ -243,44 +252,22 @@ export function Sales({ settings, refresh, isManager }: Props) {
       {selected && (
         <Dialog title={`${selected.kind === 'avoir' ? 'Avoir' : 'Facture'} ${selected.number}`} onClose={close}>
           <Invoice key={selected.id} sale={selected}>
-            {isManager && selected.kind === 'facture' && !selected.refundedBy && !cancelling && (
-              <button
-                className="quiet danger"
-                onClick={() => {
-                  setRequestId(crypto.randomUUID())
-                  setCancelling(true)
-                }}
-              >
-                Annuler cette facture
+            {isManager && selected.kind === 'facture' && !isCancelled(selected) && !cancelling && (
+              <button className="quiet danger" onClick={() => setCancelling(true)}>
+                Annuler ou rendre des articles
               </button>
             )}
           </Invoice>
           {cancelling && (
-            <form
-              className="form"
-              onSubmit={(e) => {
-                e.preventDefault()
-                void cancel(new FormData(e.currentTarget))
+            <RefundForm
+              sale={selected}
+              {...{ settings, drawers }}
+              onDone={async (credit) => {
+                setCancelling(false)
+                setSelected(credit)
+                await Promise.all([load(), refresh('Avoir créé.')])
               }}
-            >
-              <p>La facture reste dans l'historique. Un avoir du même montant est créé.</p>
-              <label>
-                Raison
-                <input name="note" required autoFocus maxLength={200} />
-              </label>
-              <label className="check">
-                <input type="checkbox" name="restock" defaultChecked={settings.type !== 'restaurant'} />
-                Remettre les articles en stock
-              </label>
-              {error && (
-                <p className="error" role="alert">
-                  {error}
-                </p>
-              )}
-              <BusyButton className="primary" busy={busy}>
-                Créer l'avoir
-              </BusyButton>
-            </form>
+            />
           )}
         </Dialog>
       )}

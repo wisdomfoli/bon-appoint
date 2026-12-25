@@ -44,6 +44,8 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
     const alertAt = isTracked ? parse(form.get('alertAt'), 1000) : 0
     const stock = isTracked && !item ? parse(form.get('stock'), 1000) : 0
     const lines = recipe.map((r) => ({ ingredientId: r.ingredientId, qty: parse(r.qty, 1000) }))
+    const cost = !hasRecipe && field('cost').trim() ? parse(form.get('cost'), factor) : null
+    if (cost === null && !hasRecipe && field('cost').trim()) return setError("Le prix d'achat doit être un nombre.")
     if (price === null) return setError('Le prix doit être un nombre.')
     if (tax === null) return setError('Le taux de TVA doit être un nombre.')
     if (alertAt === null || stock === null) return setError('Les quantités de stock doivent être des nombres.')
@@ -51,7 +53,7 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
 
     const body: ItemInput = {
       name, category, image, barcode: field('barcode'), unit: field('unit'),
-      price, tax, sellable, tracked: isTracked, alertAt, active, recipe: lines as ItemInput['recipe'],
+      price, cost, tax, sellable, tracked: isTracked, alertAt, active, recipe: lines as ItemInput['recipe'],
     }
     setBusy(true)
     try {
@@ -166,6 +168,12 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
             <label>
               Prix taxe comprise ({settings.currency})
               <input name="price" required inputMode="decimal" defaultValue={item ? input(item.price, factor) : ''} />
+            </label>
+          )}
+          {!hasRecipe && (
+            <label>
+              Prix d'achat hors TVA
+              <input name="cost" placeholder="Facultatif" inputMode="decimal" defaultValue={item?.cost == null ? '' : input(item.cost, factor)} />
             </label>
           )}
           <label>

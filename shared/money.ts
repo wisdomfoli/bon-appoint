@@ -1,4 +1,4 @@
-import type { Discount } from './types.ts'
+import type { Discount, PaymentInput, PaymentPart } from './types.ts'
 
 export const lineTotal = (price: number, qty: number) => Math.round((price * qty) / 1000)
 
@@ -28,6 +28,26 @@ export function priceOrder(lines: { price: number; qty: number; discount?: Disco
       before += l.net
       return { discount: l.discount, share, total: l.net - share }
     }),
+  }
+}
+
+/** Répartit le total entre les moyens de paiement. Seules les espèces données en trop se rendent. */
+export function settle(total: number, parts: PaymentInput[]): { payments: PaymentPart[]; change: number; error?: string } {
+  const given = parts.reduce((sum, p) => sum + (p.amount ?? 0), 0)
+  const rest = Math.max(0, total - given)
+  const open = parts.some((p) => p.amount === undefined)
+  const change = Math.max(0, given - total)
+  const cash = parts.find((p) => p.method === 'especes')?.amount ?? 0
+  return {
+    change,
+    payments: parts
+      .map((p) => ({ method: p.method, amount: (p.amount ?? rest) - (p.method === 'especes' ? change : 0) }))
+      .filter((p) => p.amount > 0),
+    error: rest && !open
+      ? 'Le montant reçu est inférieur au total.'
+      : change > cash
+        ? 'Les montants dépassent le total. Seules les espèces se rendent.'
+        : undefined,
   }
 }
 

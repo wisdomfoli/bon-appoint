@@ -4,7 +4,7 @@ import {
 } from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
 import { priceOrder } from '../shared/money.ts'
-import type { CartLine, Discount, Item, OpenOrder, Seller, Settings } from '../shared/types.ts'
+import type { CartLine, Customer, Discount, Drawer, Item, OpenOrder, Seller, Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { EMPTY_CART, type Cart } from './App.tsx'
 import { BusyButton } from './BusyButton.tsx'
@@ -19,6 +19,8 @@ type Props = {
   settings: Settings
   items: Item[]
   orders: OpenOrder[]
+  customers: Customer[]
+  drawers: Drawer[]
   cart: Cart
   setCart: (cart: Cart) => void
   refresh: (done?: string) => Promise<void>
@@ -27,7 +29,7 @@ type Props = {
   onSwitch?: () => void
 }
 
-export function Till({ settings, items, orders, cart, setCart, refresh, me, isManager, onSwitch }: Props) {
+export function Till({ settings, items, orders, customers, drawers, cart, setCart, refresh, me, isManager, onSwitch }: Props) {
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const [paying, setPaying] = useState(false)
@@ -380,10 +382,11 @@ export function Till({ settings, items, orders, cart, setCart, refresh, me, isMa
       {creating && <ItemDialog {...{ settings, items, refresh }} item={null} onClose={() => setCreating(false)} />}
       {paying && (
         <PayDialog
-          {...{ settings, cart, total }}
-          onPaid={async () => {
+          {...{ settings, items, customers, drawers, cart, total }}
+          seller={me?.name ?? ''}
+          onPaid={async (done) => {
             setCart(EMPTY_CART)
-            await refresh('Vente enregistrée.')
+            await refresh(done)
           }}
           onClose={() => {
             setPaying(false)
