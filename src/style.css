@@ -1097,8 +1097,39 @@ legend {
   gap: 0.4rem 1rem;
   margin-bottom: 0.75rem;
 }
-.picture .thumb {
+.picture > :is(.thumb, .zoom) {
   grid-row: span 2;
+}
+.zoom {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+}
+.zoom svg {
+  position: absolute;
+  right: 0.35rem;
+  bottom: 0.35rem;
+  padding: 0.25rem;
+  border-radius: 6px;
+  background: var(--paper);
+  font-size: 1.5rem;
+}
+.large .thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 12px;
+}
+/* Une photo en hauteur ou en largeur se voit entière. */
+.large .thumb.photo {
+  aspect-ratio: auto;
+}
+.large .thumb.photo img {
+  height: min(32rem, 70dvh);
+  object-fit: contain;
+}
+.picture .thumb {
   width: 6rem;
   height: 6rem;
   border-radius: 12px;
@@ -1133,12 +1164,16 @@ legend {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
   gap: 0.4rem;
-  max-height: 8.5rem;
+  /* Deux rangées, le reste derrière « Voir les images ». */
+  max-height: 8.3rem;
   margin-bottom: 0.4rem;
   padding: 0.4rem;
-  overflow-y: auto;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
+}
+.images.all {
+  max-height: none;
 }
 .form .images label {
   position: relative;

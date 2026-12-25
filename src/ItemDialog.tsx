@@ -1,11 +1,11 @@
-import { CameraIcon, MagicWandIcon, TrashIcon } from '@phosphor-icons/react'
+import { CameraIcon, CaretDownIcon, CaretUpIcon, MagicWandIcon, MagnifyingGlassPlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import type { Item, ItemInput, Settings, StockMove } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
 import { ConfirmDialog, Dialog } from './Dialog.tsx'
 import { dateTime, input, moneyFactor, parse, qtyUnit } from './format.ts'
-import { IMAGES, shrinkPhoto } from './images.ts'
+import { IMAGES, imageUrl, shrinkPhoto } from './images.ts'
 import { Thumb } from './Thumb.tsx'
 
 const REASONS: Record<StockMove['reason'], string> = {
@@ -28,6 +28,8 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [allImages, setAllImages] = useState(false)
+  const [zoomed, setZoomed] = useState(false)
   const hasRecipe = recipe.length > 0
   const ingredients = items.filter((i) => i.active && i.tracked && !i.recipe.length && i.id !== item?.id)
 
@@ -126,7 +128,14 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
         <fieldset>
           <legend>Image</legend>
           <div className="picture">
-            <Thumb item={{ image, name }} />
+            {imageUrl({ image, name }) ? (
+              <button type="button" className="zoom" aria-label="Voir l'image en grand" title="Voir en grand" onClick={() => setZoomed(true)}>
+                <Thumb item={{ image, name }} />
+                <MagnifyingGlassPlusIcon weight="bold" aria-hidden />
+              </button>
+            ) : (
+              <Thumb item={{ image, name }} />
+            )}
             <label className="file">
               <CameraIcon aria-hidden /> {/^(photo-|data:)/.test(image) ? 'Changer la photo' : 'Ajouter une photo'}
               <input
@@ -140,7 +149,8 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
             </label>
             <small>Ou prenez une image ci-dessous. La baguette suit le nom de l'article.</small>
           </div>
-          <div className="images">
+          {/* Les flèches du clavier passent d'une image à l'autre : elles ne doivent pas en choisir une cachée. */}
+          <div id="images" className={allImages ? 'images all' : 'images'} onKeyDown={(e) => e.key.startsWith('Arrow') && setAllImages(true)}>
             <label title="Selon le nom">
               <input type="radio" name="image" checked={!image} onChange={() => setImage('')} aria-label="Automatique, selon le nom" />
               <MagicWandIcon aria-hidden />
@@ -158,6 +168,9 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
               </label>
             ))}
           </div>
+          <button type="button" className="quiet" aria-expanded={allImages} aria-controls="images" onClick={() => setAllImages(!allImages)}>
+            {allImages ? 'Voir moins' : `Voir les ${IMAGES.length} images`} {allImages ? <CaretUpIcon aria-hidden /> : <CaretDownIcon aria-hidden />}
+          </button>
         </fieldset>
         <label className="check">
           <input type="checkbox" checked={sellable} onChange={(e) => setSellable(e.target.checked)} />
@@ -300,6 +313,13 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
             </tbody>
           </table>
         </details>
+      )}
+      {zoomed && (
+        <Dialog title={name || "Image de l'article"} onClose={() => setZoomed(false)}>
+          <div className="large">
+            <Thumb item={{ image, name }} />
+          </div>
+        </Dialog>
       )}
       {deleting && (
         <ConfirmDialog

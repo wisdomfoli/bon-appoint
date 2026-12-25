@@ -115,6 +115,22 @@ test('du premier lancement à l’avoir', async ({ page }) => {
   await page.getByRole('button', { name: 'Caisse', exact: true }).click()
   await expect(savon).toContainText(`Reste ${stock}`)
 
+  // Nouvel article : toutes les images se déplient, et celle qu'on a choisie s'ouvre en grand sans fermer le formulaire.
+  await page.getByRole('button', { name: 'Stock' }).click()
+  await page.getByRole('button', { name: 'Nouvel article' }).click()
+  await expect(page.getByRole('button', { name: "Voir l'image en grand" })).toHaveCount(0)
+  await page.getByLabel('Nom', { exact: true }).fill('Paquet cadeau')
+  const box = (await page.locator('#images').boundingBox())!
+  await page.getByRole('button', { name: /Voir les \d+ images/ }).click()
+  expect((await page.locator('#images').boundingBox())!.height).toBeGreaterThan(box.height * 2)
+  await page.getByTitle('Colis').click()
+  await page.getByRole('button', { name: "Voir l'image en grand" }).click()
+  await expect(page.getByRole('dialog', { name: 'Paquet cadeau' }).locator('img')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByLabel('Nom', { exact: true })).toHaveValue('Paquet cadeau')
+  await page.getByRole('button', { name: 'Annuler' }).click()
+
   // Réglages : le bouton tourne pendant l'envoi, puis confirme.
   await page.getByRole('button', { name: 'Réglages' }).click()
   await page.route('**/api/commerces/*/settings', async (route) => {
