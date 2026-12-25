@@ -37,6 +37,7 @@ Un double-clic sur `Caisse.command` (Mac) ou `Caisse.bat` (Windows 10 ou plus r�
 | `npm run test:e2e` | Parcours complet dans Google Chrome, sur une base d'essai |
 | `npm run typecheck`, `npm run lint` | Vérifications du code, lancées aussi avant chaque commit |
 | `npm run inviter -- adresse@exemple.com` | Donne un lien d'inscription |
+| `npm run importer -- chemin/caisse.db adresse@exemple.com` | Reprend une ancienne caisse dans un compte |
 | `npm run codes:effacer -- "Nom"` | Retire tous les vendeurs d'un commerce, si le gérant a oublié son code |
 
 Variables facultatives : `PORT` (4300 par défaut) et `CAISSE_DATA` (dossier des données, `data` par défaut).
@@ -53,11 +54,19 @@ Tant que la caisse ne répond qu'à cet ordinateur, un appareil se teste dans un
 
 Chaque commerce a son fichier dans `data/commerces`, photos et logo compris. `data/comptes.db` contient les comptes, la liste des commerces et les appareils autorisés. `data/secret.key` signe les connexions : ne la partagez pas. Elle n'est pas dans les sauvegardes. Si elle manque, une autre est créée et chacun se reconnecte. Une copie datée de l'ensemble est créée chaque jour dans `data/sauvegardes`. Ces copies sont sur le même disque : dans Réglages, « Télécharger une sauvegarde » donne un fichier à garder sur une clé ou dans le cloud.
 
-Un commerce archivé ne vend plus et peut être rétabli pendant 30 jours, puis son fichier est effacé. Les copies déjà faites dans `data/sauvegardes` restent. Avant d'archiver, « Télécharger ses données » donne le fichier du commerce. Archiver et télécharger demandent le mot de passe du compte. Un gérant télécharge aussi une sauvegarde dans Réglages, avec son code.
+Un commerce archivé ne vend plus et peut être rétabli pendant 30 jours, puis son fichier est effacé. Les copies déjà faites dans `data/sauvegardes` restent. Avant d'archiver, « Télécharger » donne le fichier du commerce. Archiver et télécharger demandent le mot de passe du compte. Un gérant télécharge aussi une sauvegarde dans Réglages, avec son code.
 
 Pour restaurer un commerce : arrêter la caisse, supprimer les fichiers `-wal` et `-shm` qui portent son numéro, remplacer son fichier `.db` par la copie du même nom, relancer.
 
-Une base `data/caisse.db` d'une version précédente n'est pas encore reprise. Elle n'est ni lue ni modifiée.
+### Reprendre une ancienne caisse
+
+Une base d'avant les comptes (`data/caisse.db`, ou un fichier « Télécharger une sauvegarde ») s'ajoute à un compte déjà confirmé :
+
+1. Arrêtez l'ancienne caisse, sinon ses ventes suivantes manqueront dans la copie.
+2. Lancez `npm run importer -- chemin/caisse.db adresse@exemple.com`, sur l'ordinateur de cette caisse : son fuseau horaire est écrit dans la copie.
+3. Comparez les nombres affichés avec l'ancienne caisse.
+
+L'original est ouvert en lecture seule. Articles, stock, factures, clôtures, photos et codes vendeurs sont repris, et la numérotation des factures continue. La même caisse ne s'importe pas deux fois dans un compte, sauf si la première copie est archivée. Ne copiez pas `caisse.db` à la main : ses dernières ventes sont dans le fichier `caisse.db-wal` à côté.
 
 ## Règles de calcul
 

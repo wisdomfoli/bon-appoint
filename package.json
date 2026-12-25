@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
     "inviter": "tsx server/inviter.ts",
+    "importer": "tsx server/importer.ts",
     "codes:effacer": "tsx server/effacer-codes.ts",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },

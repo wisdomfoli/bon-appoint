@@ -150,6 +150,11 @@ export async function openAccounts(dir: string, origin: string, sendMail: (mail:
       const { headers } = await auth.api.signOut({ headers: fromNodeHeaders(req.headers), returnHeaders: true })
       for (const cookie of headers.getSetCookie()) res.append('Set-Cookie', cookie)
     },
+    /** Numéro d'un compte dont l'adresse est confirmée, ou null. */
+    find(email: string): string | null {
+      const user = db.prepare('SELECT id FROM user WHERE email = ? AND emailVerified = 1').get(email.toLowerCase())
+      return (user?.id as string) ?? null
+    },
     /** Donne le lien d'inscription, valable 7 jours et pour cette adresse seulement. Une nouvelle invitation remplace la précédente. */
     invite(email: string): string {
       const token = randomBytes(24).toString('base64url')

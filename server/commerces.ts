@@ -8,6 +8,7 @@ import type { CommerceSummary } from '../shared/types.ts'
 import { createApi, localOnly, onError, sendCopy } from './app.ts'
 import { openDb, type Db } from './db.ts'
 import { openDevices } from './devices.ts'
+import { copyTill, type Inventory } from './reprise.ts'
 import { getSettings, ShopError, todayTotal } from './shop.ts'
 
 const MAX_PER_ACCOUNT = 20
@@ -85,14 +86,23 @@ export function openCommerces(dir: string, users: Accounts) {
       const { name = '', type = null, currency = 'XOF' } = getSettings(db) ?? {}
       return { id: c.id, name, type, currency, today: todayTotal(db), erasedAt: erasedAt(c) }
     })
-  function create(ownerId: string) {
+  const removeFiles = (id: string) => ['', '-wal', '-shm'].forEach((suffix) => rmSync(fileOf(id) + suffix, { force: true }))
+  function create(ownerId: string, fill = (file: string) => openDb(file).close()) {
     if (rows().filter((c) => c.ownerId === ownerId).length >= MAX_PER_ACCOUNT)
       throw new ShopError(409, `Un compte peut avoir ${MAX_PER_ACCOUNT} commerces au plus, archivés compris.`)
     const id = randomUUID()
-    openDb(fileOf(id)).close()
+    try {
+      fill(fileOf(id))
+    } catch (err) {
+      removeFiles(id)
+      throw err
+    }
     accounts.prepare('INSERT INTO commerces (id, createdAt, ownerId) VALUES (?, ?, ?)').run(id, new Date().toISOString(), ownerId)
     return id
   }
+
+  // Chaque vente a un numéro d'envoi unique : deux bases qui ont la même première vente sont la même caisse.
+  const firstSale = (db: Db) => db.prepare('SELECT requestId FROM sales ORDER BY id LIMIT 1').get()?.requestId
 
   const deviceToken = (req: Request) => req.headers.cookie?.match(/(?:^|; )appareil=([0-9a-f]{64})/)?.[1] ?? ''
   const [linkTries, passwordTries] = [createLimit(), createLimit()]
@@ -177,6 +187,19 @@ export function openCommerces(dir: string, users: Accounts) {
     /** Commerces de tous les comptes, pour les commandes du terminal. */
     list: () => summary(rows()),
     db: (id: string) => find(id).db,
+    /** Ajoute au compte la copie d'une base existante, et donne ce qu'elle contient. */
+    importFile(source: string, ownerId: string) {
+      let counts!: Inventory
+      const id = create(ownerId, (file) => {
+        counts = copyTill(source, file)
+        const copy = openDb(file)
+        const first = firstSale(copy)
+        copy.close()
+        const twin = first && rows().some((c) => c.ownerId === ownerId && !c.archivedAt && firstSale(find(c.id).db) === first)
+        if (twin) throw new ShopError(409, "Cette caisse est déjà dans ce compte. Archivez-la d'abord pour l'importer de nouveau.")
+      })
+      return { id, counts }
+    },
     /** Copie du jour de chaque base. Une base en panne n'empêche pas de copier les autres. */
     backup(day: string) {
       const target = join(dir, 'sauvegardes', day)
@@ -201,7 +224,7 @@ export function openCommerces(dir: string, users: Accounts) {
         accounts.prepare('DELETE FROM commerces WHERE id = ?').run(c.id)
         open.get(c.id)?.db.close()
         open.delete(c.id)
-        for (const suffix of ['', '-wal', '-shm']) rmSync(fileOf(c.id) + suffix, { force: true })
+        removeFiles(c.id)
       }
     },
     close() {
