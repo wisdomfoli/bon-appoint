@@ -49,7 +49,7 @@ test('invitation, inscription, confirmation et mot de passe oublié', async ({ p
   await page.setViewportSize({ width: 375, height: 720 })
   await page.getByRole('button', { name: 'Menu' }).click()
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Commerces' }).click()
-  await expect(page.getByRole('heading', { name: 'Un comptoir pour chaque métier' })).toBeInViewport()
+  await expect(page.getByRole('heading', { name: 'les tables restent ouvertes' })).toBeInViewport()
   await expect(page.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false')
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/?error=INVALID_TOKEN')
