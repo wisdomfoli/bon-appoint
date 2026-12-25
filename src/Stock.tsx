@@ -55,10 +55,10 @@ export function Stock({ settings, items, refresh }: { settings: Settings; items:
             <thead>
               <tr>
                 <th>Article</th>
-                <th className="extra">Catégorie</th>
+                <th>Catégorie</th>
                 <th className="num">Prix</th>
                 <th className="num">En stock</th>
-                <th className="num extra">Alerte à</th>
+                <th className="num">Alerte à</th>
               </tr>
             </thead>
             <tbody>
@@ -72,13 +72,13 @@ export function Stock({ settings, items, refresh }: { settings: Settings; items:
                         {i.name}
                       </button>
                     </td>
-                    <td className="extra">{i.category}</td>
-                    <td className="num">{i.sellable ? money(i.price, settings.currency) : 'Non vendu'}</td>
-                    <td className="num">
+                    <td>{i.category}</td>
+                    <td className="num" data-label={i.sellable ? 'Prix' : undefined}>{i.sellable ? money(i.price, settings.currency) : 'Non vendu'}</td>
+                    <td className="num key" data-label={left === null ? undefined : 'Reste'}>
                       {isLow(i) && <span className="low">{i.stock <= 0 ? 'Épuisé' : 'Bas'}</span>}{' '}
                       {i.recipe.length ? `${qtyUnit(left!, 'pièce')} portions` : left === null ? 'Non suivi' : qtyUnit(left, i.unit)}
                     </td>
-                    <td className="num extra">{i.tracked ? qtyUnit(i.alertAt, i.unit) : ''}</td>
+                    <td className="num" data-label="Alerte à">{i.tracked ? qtyUnit(i.alertAt, i.unit) : ''}</td>
                   </tr>
                 )
               })}

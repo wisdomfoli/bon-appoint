@@ -193,6 +193,21 @@ test('remise, clôture et codes vendeurs', async ({ page }) => {
   await expect(page.getByRole('cell', { name: 'Il manque 100 F CFA' })).toBeVisible()
   await expect(page.getByText('500 F CFA retirés')).toBeVisible()
 
+  // Du téléphone à la tablette, les tables tiennent en largeur et montrent toutes leurs informations.
+  for (const name of ['Ventes', 'Stock']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(page.locator('.list td').first()).toBeVisible()
+    for (const width of [320, 375, 768, 1024]) {
+      await page.setViewportSize({ width, height: 800 })
+      const faults = await page.evaluate(() => [
+        ...[document.documentElement, ...document.querySelectorAll('.scroll')].filter((e) => e.scrollWidth > e.clientWidth).map(() => 'déborde'),
+        ...[...document.querySelectorAll<HTMLElement>('.list td')].filter((e) => e.textContent && !e.offsetWidth).map((e) => `caché : ${e.textContent}`),
+      ])
+      expect(faults, `${name} à ${width} px`).toEqual([])
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
+
   const add = async (name: string, code: string, first = false) => {
     await page.getByRole('button', { name: 'Ajouter un vendeur' }).click()
     await page.getByLabel('Nom', { exact: true }).fill(name)

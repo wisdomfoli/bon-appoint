@@ -53,7 +53,7 @@ export function Credits({ settings, customers, drawers, repayments, onSaved }: P
               <tr>
                 <th>Remboursé le</th>
                 <th>Client</th>
-                <th className="extra">Paiement</th>
+                <th>Paiement</th>
                 <th className="num">Montant</th>
               </tr>
             </thead>
@@ -64,8 +64,8 @@ export function Credits({ settings, customers, drawers, repayments, onSaved }: P
                   <td>
                     {r.customer} {r.seller && <small className="by">par {r.seller}</small>}
                   </td>
-                  <td className="extra">{PAYMENT_NAMES[r.method]}</td>
-                  <td className="num">{fmt(r.amount)}</td>
+                  <td>{PAYMENT_NAMES[r.method]}</td>
+                  <td className="num key">{fmt(r.amount)}</td>
                 </tr>
               ))}
             </tbody>

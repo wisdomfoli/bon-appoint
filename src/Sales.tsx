@@ -170,9 +170,9 @@ export function Sales({ settings, customers, drawers, refresh, isManager }: Prop
               <thead>
                 <tr>
                   <th>Numéro</th>
-                  <th className="extra">{period === 'jour' ? 'Heure' : 'Date'}</th>
+                  <th>{period === 'jour' ? 'Heure' : 'Date'}</th>
                   <th>Client ou commande</th>
-                  <th className="extra">Paiement</th>
+                  <th>Paiement</th>
                   <th className="num">Total</th>
                 </tr>
               </thead>
@@ -186,12 +186,13 @@ export function Sales({ settings, customers, drawers, refresh, isManager }: Prop
                       {s.refundedBy && <small> {isCancelled(s) ? 'annulée' : 'retour partiel'}</small>}
                       {isManager && s.kind === 'facture' && s.note && <small> à vérifier</small>}
                     </td>
-                    <td className="extra">{period === 'jour' ? time(s.paidAt, timeZone) : dayTime(s.paidAt, timeZone)}</td>
+                    <td className="number">{period === 'jour' ? time(s.paidAt, timeZone) : dayTime(s.paidAt, timeZone)}</td>
                     <td>
-                      {s.customer || s.label} {s.seller && <small className="by">par {s.seller}</small>}
+                      {s.customer || s.label}
+                      {s.seller && <small className="by"> par {s.seller}</small>}
                     </td>
-                    <td className="extra">{paymentText(s.payments)}</td>
-                    <td className="num">{fmt(s.total)}</td>
+                    <td>{paymentText(s.payments)}</td>
+                    <td className="num key">{fmt(s.total)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -213,7 +214,7 @@ export function Sales({ settings, customers, drawers, refresh, isManager }: Prop
               <thead>
                 <tr>
                   <th>Date</th>
-                  <th className="num extra">Attendu</th>
+                  <th className="num">Attendu</th>
                   <th className="num">Compté</th>
                   <th className="num">Écart</th>
                 </tr>
@@ -227,9 +228,9 @@ export function Sales({ settings, customers, drawers, refresh, isManager }: Prop
                         {dateTime(c.closedAt, timeZone)} {(drawers.length > 1 || c.drawer !== drawers[0]?.name) && <small>{c.drawer}</small>} {c.seller && <small>par {c.seller}</small>}{' '}
                         {c.counted > c.kept && <small>{fmt(c.counted - c.kept)} retirés</small>} {c.note && <small>« {c.note} »</small>}
                       </td>
-                      <td className="num extra">{fmt(c.opening + c.cash)}</td>
-                      <td className="num">{fmt(c.counted)}</td>
-                      <td className="num">
+                      <td className="num" data-label="Attendu">{fmt(c.opening + c.cash)}</td>
+                      <td className="num" data-label="Compté">{fmt(c.counted)}</td>
+                      <td className="num key">
                         {diff ? <span className={diff < 0 ? 'low' : undefined}>{gap(diff)} {fmt(Math.abs(diff))}</span> : gap(0)}
                       </td>
                     </tr>

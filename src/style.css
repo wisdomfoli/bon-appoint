@@ -178,6 +178,7 @@ button.primary.danger:hover:enabled {
   filter: brightness(0.9);
 }
 button.round {
+  flex: none;
   width: 2.75rem;
   padding: 0;
   border-color: transparent;
@@ -534,6 +535,7 @@ button.primary[aria-busy='true'] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto 1.3rem;
+  align-items: start;
   justify-items: start;
   gap: 0.1rem;
   padding: 0;
@@ -786,6 +788,10 @@ p.total {
   gap: 0.75rem;
   font-weight: 600;
 }
+.scroll,
+details {
+  container-type: inline-size;
+}
 .scroll {
   overflow-x: auto;
   border: 1px solid var(--line);
@@ -818,6 +824,67 @@ p.total {
 }
 .list .number {
   white-space: nowrap;
+}
+/* Faute de place, une ligne devient un bloc : le nom et le chiffre clé en haut, tout le reste dessous. Rien n'est caché. */
+@container (max-width: 52rem) {
+  .list,
+  .list tbody {
+    display: block;
+  }
+  .list thead {
+    display: none;
+  }
+  .list tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem 1rem;
+    padding: 0.75rem 1rem;
+  }
+  .list tbody tr:first-child {
+    border-top: 0;
+  }
+  .list tr::after {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+  }
+  .list td {
+    order: 2;
+    padding: 0;
+  }
+  .list td:is(:first-child, .key) {
+    order: 0;
+  }
+  .list td:first-child {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: normal;
+  }
+  .list td.key {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-weight: 600;
+  }
+  .list td.key::before {
+    font-size: 0.875rem;
+    font-weight: 400;
+    color: var(--soft);
+  }
+  .key .low {
+    order: -1;
+  }
+  .list td:not(:first-child, .key) {
+    font-size: 0.875rem;
+    color: var(--soft);
+  }
+  .list td:empty {
+    display: none;
+  }
+  .list td[data-label]::before {
+    content: attr(data-label) ' ';
+  }
 }
 .cancelled .num {
   color: var(--soft);
@@ -890,7 +957,9 @@ p.total {
 .day div {
   display: grid;
   flex: 1 1 10rem;
-  grid-template-columns: auto 1fr;
+  /* Un gros montant élargit sa case, il n'est jamais coupé. */
+  min-width: min-content;
+  grid-template-columns: auto minmax(min-content, 1fr);
   align-content: start;
   align-items: center;
   gap: 0.35rem 0.5rem;
@@ -921,7 +990,7 @@ p.total {
   white-space: nowrap;
 }
 .day div:first-child dd {
-  font-size: 2rem;
+  font-size: min(2rem, 8vw);
 }
 
 /* Premier écran */
@@ -958,6 +1027,7 @@ p.total {
 /* Formulaires */
 .form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 .narrow > .form {
@@ -1091,7 +1161,7 @@ legend {
 }
 .picture {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   justify-items: start;
   gap: 0.4rem 1rem;
@@ -1205,6 +1275,7 @@ legend {
 .display {
   display: flex;
   flex-wrap: wrap;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   padding: 0.75rem 1.1rem;
@@ -1256,8 +1327,8 @@ legend {
 .form .shares label {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.25rem 0.5rem;
-  overflow-wrap: anywhere;
 }
 .shares svg {
   font-size: 1.35rem;
@@ -1744,6 +1815,7 @@ dialog:focus-visible {
 }
 dialog[open] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   /* Sans cette ligne, Safari étire la fenêtre sur toute la hauteur de l'écran. */
   align-content: start;
   gap: 1.25rem;
@@ -1777,6 +1849,7 @@ dialog a.button {
 }
 dialog .actions button {
   flex: 1 0 auto;
+  max-width: 100%;
 }
 dialog .actions .primary {
   flex-basis: 100%;
@@ -1814,6 +1887,7 @@ dialog:has(> .confirm) {
 /* Facture */
 .paper {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
   overflow-wrap: anywhere;
 }
@@ -1863,16 +1937,46 @@ dialog:has(> .confirm) {
 .paper thead {
   border-bottom: 1px solid;
 }
+/* Ticket étroit : le nom sur sa ligne, puis « 2 × 500 F » et le total. */
+.rouleau :is(table, tbody) {
+  display: block;
+}
+.rouleau thead {
+  display: none;
+}
+.rouleau tbody {
+  padding-top: 0.5em;
+  border-top: 1px solid;
+}
+.rouleau tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.35em;
+  padding-bottom: 0.5em;
+}
+.rouleau tbody td {
+  padding: 0;
+}
+.rouleau tbody td:first-child {
+  flex-basis: 100%;
+}
+.rouleau tbody td:nth-child(3)::before {
+  content: '× ';
+}
+.rouleau tbody td:last-child {
+  margin-left: auto;
+}
 .paper dl {
   border-top: 1px solid;
   padding-top: 0.5em;
 }
 .paper dl div {
   display: flex;
-  justify-content: space-between;
-  gap: 1em;
+  flex-wrap: wrap;
+  gap: 0 1em;
 }
 .paper dd {
+  margin-left: auto;
   white-space: nowrap;
 }
 .paper dl .total {
@@ -1930,6 +2034,42 @@ dialog:has(> .confirm) {
     height: 13rem;
   }
 }
+/* Téléphone couché : le menu tient en hauteur, et le commerce se change depuis le titre de la caisse. */
+@media (max-height: 30rem) {
+  .rail {
+    gap: 0.15rem;
+    padding-block: 0.5rem;
+  }
+  .rail .shop {
+    display: none;
+  }
+  .rail button {
+    flex: 1;
+    padding: 0.2rem;
+  }
+  .title button {
+    display: flex;
+    flex: none;
+  }
+}
+/* Très petit téléphone : un prix à sept chiffres tient sur une ligne. */
+@media (max-width: 22rem) {
+  .keys b {
+    font-size: 0.9375rem;
+  }
+  .form .file {
+    white-space: normal;
+  }
+  .to-ticket {
+    padding-inline: 1rem;
+  }
+  .display b {
+    font-size: 1.5rem;
+  }
+  .form .choices:not(.two) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 40rem) {
   :root {
     --rail: 0rem;
@@ -1980,23 +2120,6 @@ dialog:has(> .confirm) {
   }
   .to-ticket {
     bottom: calc(var(--tabs) + 0.75rem);
-  }
-  .extra {
-    display: none;
-  }
-  .number small {
-    display: block;
-  }
-  .scroll .list {
-    font-size: 0.8125rem;
-  }
-  .low {
-    display: block;
-    width: fit-content;
-    margin-left: auto;
-  }
-  .list :is(th, td) {
-    padding-inline: 0.6rem;
   }
   .day {
     grid-template-columns: minmax(0, 1fr);
@@ -2260,7 +2383,8 @@ dialog::backdrop {
   .print .rouleau {
     page: rouleau;
     max-width: none;
-    padding: 0;
+    /* Sans cette marge, l'imprimante rogne la dernière lettre. */
+    padding: 0 1mm;
     border: 0;
     font-size: 9pt;
   }

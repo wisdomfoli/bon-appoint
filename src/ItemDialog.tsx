@@ -303,7 +303,7 @@ export function ItemDialog({ settings, items, item, refresh, onClose }: Props) {
                   <td>
                     {REASONS[m.reason]} {m.saleNumber} {m.note && <small>{m.note}</small>}
                   </td>
-                  <td className="num">
+                  <td className="num key">
                     {m.qty > 0 && '+'}
                     {qtyUnit(m.qty, item.unit)}
                   </td>
