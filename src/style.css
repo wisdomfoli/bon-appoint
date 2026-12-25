@@ -1783,176 +1783,547 @@ summary + .form {
   }
 }
 
-/* Page d'accueil publique */
+/* Page d'accueil publique : les couleurs de la marque, sans tenir compte du thème choisi pour la caisse. */
 .home {
-  width: min(72rem, 100%);
+  --paper: #fff;
+  --ink: #10201b;
+  --soft: #52635d;
+  --line: #d9e3df;
+  --accent: #0f5f49;
+  --accent-deep: #0a4435;
+  --mist: #e8f1ed;
+  --sun: #ffc53d;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+}
+html:has(.home) {
+  scroll-padding-top: 5.5rem;
+}
+.home .wide {
+  width: min(76rem, 100%);
   margin: 0 auto;
-  padding: 0 1.5rem 5rem;
-}
-.home > header {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 1.25rem 0;
-}
-.home > header img {
-  width: 2.5rem;
-  border-radius: 10px;
-}
-.home > header b {
-  flex: 1;
-  font-size: min(1.125rem, 4.6vw);
-}
-.home p,
-.home small {
-  color: var(--soft);
-}
-.home .button.primary {
-  min-height: 3.5rem;
   padding-inline: 1.5rem;
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--paper);
-  font-size: 1.125rem;
 }
-.home .button.primary:hover {
-  border-color: var(--accent-deep);
-  background: var(--accent-deep);
+.home a:not(.button) {
+  color: inherit;
+  text-decoration: none;
 }
-.home .button.primary svg {
-  font-size: 1.6rem;
-}
-/* L'écran dépasse du cadre par le bas : la capture se lit à sa vraie taille. */
-.phone {
-  display: flex;
-  justify-content: center;
-  height: 34rem;
-  padding: 2.5rem 1.5rem 0;
-  border-radius: 14px;
-  background: var(--canvas);
-  overflow: hidden;
-}
-.phone img {
-  width: min(21rem, 100%);
-  height: max-content;
-  border: 0.5rem solid #16181d;
-  border-radius: 2.25rem;
-}
-[data-theme='sombre'] .phone img {
-  border-color: #3f444e;
-}
-.promise {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  align-items: center;
-  gap: 3rem;
-  padding: 1rem 0 5rem;
-}
-.promise > div:first-child {
-  display: grid;
-  justify-items: start;
-  gap: 1.5rem;
-}
-.promise h1 {
-  font-size: clamp(2rem, 4.6vw, 3.4rem);
-  line-height: 1.08;
-  overflow-wrap: normal;
-}
-.promise p {
-  max-width: 30rem;
-  font-size: 1.125rem;
-}
-.promise small {
-  margin-top: -0.75rem;
-  font-size: 0.875rem;
+.home a:not(.button):hover {
+  text-decoration: underline;
 }
 .home h2 {
-  font-size: 1.75rem;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  max-width: 17em;
+  font-size: clamp(1.9rem, 4vw, 3rem);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  word-spacing: 0.05em;
   text-wrap: balance;
+  overflow-wrap: normal;
 }
-.proofs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem;
-  padding-bottom: 5rem;
+.home h3 {
+  font-size: 1.1875rem;
+  line-height: 1.3;
 }
-.proofs > div {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 0.6rem;
+.home p {
+  color: var(--soft);
+  text-wrap: pretty;
 }
-.proofs .phone {
-  margin-top: 1rem;
-}
-.proofs p {
-  max-width: 30rem;
-}
-.trades ul {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2.5rem 1.5rem;
-  margin: 1.75rem 0 3rem;
+.home :is(ul, ol) {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
-.trades li div {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+.home .ask {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
 }
-.trades li img {
-  width: 100%;
-  aspect-ratio: 1.12;
-  padding: 10%;
-  border-radius: 12px;
+.home .ask:hover {
+  border-color: var(--accent-deep);
+  background: var(--accent-deep);
+}
+.home .name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.home .name img {
+  width: 2.25rem;
+  border-radius: 9px;
+}
+.home .phone {
+  height: auto;
+  border: 0.4rem solid #0b1512;
+  border-radius: 2rem;
   background: #fff;
-  object-fit: contain;
-  filter: brightness(0.957);
 }
-.trades h3 {
-  margin-bottom: 0.25rem;
+
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+.navbar .wide {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4.5rem;
+}
+.navbar nav {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0 auto;
+}
+.navbar :is(nav a, .login) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.8rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.navbar .round {
+  display: none;
+}
+
+/* Le comptoir : une bande sombre sur toute la largeur, et tout ce qui se vend posé dessus. */
+.hero {
+  --counter: 5.5rem;
+  position: relative;
+  background: linear-gradient(var(--accent) calc(100% - var(--counter)), var(--accent-deep) 0);
+  color: #fff;
+  overflow: hidden;
+}
+.hero .wide {
+  display: grid;
+  grid-template: 'pitch scene' 1fr 'goods scene' auto / minmax(0, 1fr) auto;
+  column-gap: 3rem;
+  padding-block: 3rem calc(var(--counter) - 1.4rem);
+}
+.pitch {
+  grid-area: pitch;
+  align-self: center;
+  display: grid;
+  gap: 1.4rem;
+  padding-bottom: 2rem;
+}
+.pitch h1 {
+  font-size: clamp(2.4rem, 5.2vw, 4.25rem);
+  line-height: 1;
+  letter-spacing: -0.04em;
+  word-spacing: 0.05em;
+  overflow-wrap: normal;
+}
+.home .pitch p {
+  max-width: 31rem;
+  color: #d5e6df;
+  font-size: 1.1875rem;
+}
+.hero .button {
+  min-height: 3.25rem;
+  padding-inline: 1.4rem;
+  border-color: #6d9d8d;
+  color: #fff;
+}
+.hero .button:hover {
+  border-color: #fff;
+}
+.home :is(.hero, .closing) .ask {
+  border-color: var(--sun);
+  background: var(--sun);
+  color: #10201b;
+}
+.home :is(.hero, .closing) .ask:hover {
+  border-color: #ffd571;
+  background: #ffd571;
+}
+.goods {
+  grid-area: goods;
+  display: flex;
+  align-items: flex-end;
+  gap: 2.5rem;
+}
+.goods img {
+  width: auto;
+  height: 12.5rem;
+}
+.goods img:first-child {
+  height: 6.25rem;
+}
+.goods img:last-child {
+  height: 9rem;
+}
+.till-scene {
+  grid-area: scene;
+  align-self: end;
+  display: flex;
+  align-items: flex-end;
+}
+.till-scene .phone {
+  position: relative;
+  z-index: 1;
+  width: 17.5rem;
+  box-shadow: 0 1.5rem 2rem -1rem rgb(0 0 0 / 0.45);
+}
+/* Le bord dentelé d'un ticket arraché. */
+.receipt {
+  width: 13rem;
+  margin: 0 0 -2.5rem -1.5rem;
+  padding: 1.25rem 1.1rem 1.75rem 2.6rem;
+  background: #fff;
+  color: #10201b;
+  font-size: 0.8125rem;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - 0.4rem) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 0.8rem 0.4rem repeat-x;
+}
+.receipt p {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+.receipt b {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+.home .receipt .sum {
+  margin: 0.75rem 0;
+  padding-top: 0.6rem;
+  border-top: 1px dashed #8a9a94;
+  color: #10201b;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.home main > section:not(.hero) {
+  padding-block: 6rem;
+}
+.proofs {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 1.25rem;
+  margin: 3rem 0;
+}
+.proofs article {
+  display: grid;
+  gap: 2rem;
+  height: 33rem;
+  padding: 2.25rem 2.25rem 0;
+  border-radius: 20px;
+  background: var(--mist);
+  overflow: hidden;
+}
+.proofs article:first-child {
+  grid-template-columns: minmax(0, 1fr) 19rem;
+}
+.proofs article:last-child {
+  align-content: start;
+  justify-items: center;
+  background: var(--sun);
+}
+.proofs article:last-child > div {
+  width: 100%;
+}
+.proofs article:last-child p {
+  color: #4b3a0c;
+}
+.proofs h3 {
+  margin-bottom: 0.5rem;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+.proofs .phone {
+  width: min(19rem, 100%);
+}
+.extras {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2rem 1.75rem;
+}
+.extras svg {
+  margin-bottom: 0.75rem;
+  color: var(--accent);
+  font-size: 1.9rem;
+}
+.extras h3,
+.band h3 {
+  margin-bottom: 0.35rem;
+}
+
+.band {
+  background: var(--mist);
+}
+.band ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3rem 2rem;
+  margin-top: 3rem;
+}
+.band li > div {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4%;
+  margin-bottom: 1.5rem;
+  border-bottom: 0.6rem solid var(--accent);
+}
+/* Les photos ont un fond blanc : il prend la couleur de la bande. */
+.band img {
+  width: 30%;
+  mix-blend-mode: multiply;
+}
+
+#etapes ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem;
+  margin-top: 3rem;
+  counter-reset: etape;
+}
+#etapes li {
+  padding-top: 1.25rem;
+  border-top: 3px solid var(--ink);
+  counter-increment: etape;
+}
+#etapes li::before {
+  content: counter(etape);
+  display: block;
+  margin-bottom: 1.25rem;
+  color: var(--accent);
+  font-size: 3.5rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+#etapes h3 {
+  margin-bottom: 0.35rem;
+}
+
+.home #questions {
+  display: grid;
+  grid-template-columns: 1fr 1.7fr;
+  gap: 2rem 3rem;
+  padding-top: 0;
+}
+#questions details {
+  border-bottom: 1px solid var(--line);
+}
+#questions details:first-child {
+  border-top: 1px solid var(--line);
+}
+#questions summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 0;
+  color: var(--ink);
+  font-size: 1.125rem;
+  list-style: none;
+}
+#questions summary::-webkit-details-marker {
+  display: none;
+}
+#questions [open] summary svg {
+  transform: rotate(180deg);
+}
+#questions details p {
+  max-width: 40rem;
+  padding-bottom: 1.4rem;
+}
+
+.closing {
+  background: var(--accent);
+  color: #fff;
+}
+.closing .wide {
+  display: grid;
+  justify-items: start;
+  gap: 1.25rem;
+}
+.home .closing p {
+  color: #d5e6df;
   font-size: 1.125rem;
 }
-.trades .button {
-  margin-top: 1.25rem;
+.closing .button {
+  min-height: 3.25rem;
+  margin-top: 0.75rem;
+  padding-inline: 1.4rem;
 }
-@media (max-width: 56rem) {
-  .promise {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2.5rem;
-    padding-bottom: 3.5rem;
+.home footer {
+  padding-block: 2.5rem;
+  background: var(--accent-deep);
+  color: #fff;
+}
+.home footer .wide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+.home footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+.home footer nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: 0.9375rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.home) {
+    scroll-behavior: smooth;
+  }
+  /* Le ticket sort une fois, cran par cran, comme d'une imprimante. */
+  .receipt {
+    animation: print 0.9s steps(10) 0.5s backwards;
+  }
+}
+@keyframes print {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@media (max-width: 72rem) {
+  .navbar nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    padding: 0.5rem 0.7rem 1rem;
+    border-bottom: 1px solid var(--line);
+    background: #fff;
+  }
+  .navbar nav.open {
+    display: grid;
+  }
+  .navbar nav a {
+    font-size: 1.125rem;
+  }
+  .navbar .name {
+    margin-right: auto;
+  }
+  .navbar .round {
+    display: inline-flex;
+  }
+}
+@media (max-width: 64rem) {
+  .hero .wide {
+    column-gap: 2rem;
+  }
+  .till-scene .receipt {
+    display: none;
   }
   .proofs {
-    padding-bottom: 3.5rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .extras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 40rem) {
-  .home {
-    padding-inline: 1rem;
+@media (max-width: 46rem) {
+  .home .wide {
+    padding-inline: 1.1rem;
   }
-  .home > header .button {
-    padding-inline: 0.75rem;
+  .navbar .wide {
+    gap: 0.25rem;
+    min-height: 4rem;
   }
-  .phone {
-    height: 28rem;
-    padding: 1.75rem 1.25rem 0;
+  .navbar .ask {
+    display: none;
   }
-  .home .button.primary {
-    width: 100%;
+  .home .name {
+    font-size: min(1.125rem, 4.6vw);
+  }
+  /* Le téléphone est au fond du comptoir, les produits devant. */
+  .hero {
+    --counter: 9.5rem;
+  }
+  .hero .wide {
+    grid-template: 'pitch' auto 'scene' auto 'goods' auto / minmax(0, 1fr);
+    padding-block: 2.25rem 1.5rem;
+  }
+  .pitch .button {
+    flex: 1 1 13rem;
     justify-content: center;
   }
-  .proofs,
-  .trades ul {
+  .till-scene {
+    justify-content: center;
+  }
+  .till-scene .phone {
+    width: min(14rem, 62%);
+  }
+  .till-scene .receipt {
+    display: block;
+    flex: none;
+    width: 11rem;
+    margin: 0 -2rem 3rem -2.5rem;
+    padding-left: 3.1rem;
+    font-size: 0.6875rem;
+  }
+  .goods {
+    justify-content: center;
+    gap: 1.75rem;
+    margin-top: -1.1rem;
+    z-index: 2;
+  }
+  .goods img {
+    height: 8rem;
+  }
+  .goods img:first-child {
+    height: 4rem;
+  }
+  .goods img:last-child {
+    height: 5.75rem;
+  }
+  .home main > section:not(.hero) {
+    padding-block: 4rem;
+  }
+  .proofs article,
+  .proofs article:first-child {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    height: 30rem;
+    padding: 1.75rem 1.5rem 0;
+  }
+  .proofs article > div {
+    width: 100%;
+  }
+  .band ul,
+  #etapes ol,
+  .home #questions {
     grid-template-columns: minmax(0, 1fr);
   }
-  .proofs {
-    gap: 3.5rem;
+}
+@media (max-width: 26rem) {
+  .navbar .login {
+    padding-inline: 0.3rem;
+    font-size: min(0.9375rem, 4.3vw);
   }
-  .trades li div {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .home .name {
+    gap: 0.4rem;
+  }
+  .home .name img {
+    width: 2rem;
+  }
+  .extras {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

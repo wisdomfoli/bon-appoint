@@ -37,12 +37,21 @@ test('invitation, inscription, confirmation et mot de passe oublié', async ({ p
 
   await page.getByRole('button', { name: 'Se déconnecter' }).click()
   // Un visiteur voit la page d'accueil, pas « Mes commerces ».
-  await expect(page.getByRole('heading', { name: 'même quand la connexion coupe' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'quand la connexion coupe' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Demander un accès' }).first()).toHaveAttribute('href', /^https:\/\/wa\.me\/22800000000\?text=Bonjour/)
   for (const width of [320, 768, 1280]) {
     await page.setViewportSize({ width, height: 720 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `accueil à ${width} px`).toBeLessThanOrEqual(width)
   }
+  await page.getByRole('link', { name: 'Questions' }).first().click()
+  await page.getByText('Faut-il une imprimante ?').click()
+  await expect(page.getByText('se garde en PDF')).toBeVisible()
+  await page.setViewportSize({ width: 375, height: 720 })
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Commerces' }).click()
+  await expect(page.getByRole('heading', { name: 'Un comptoir pour chaque métier' })).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Menu' })).toHaveAttribute('aria-expanded', 'false')
+  await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('/?error=INVALID_TOKEN')
   await expect(page.getByText("Ce lien de confirmation n'est plus valable.")).toBeVisible()
   await page.goto('/')
