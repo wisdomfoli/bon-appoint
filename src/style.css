@@ -1204,20 +1204,70 @@ summary + .form {
 }
 .lock {
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 1rem;
+  grid-template-columns: 1fr 1fr;
   min-height: 100dvh;
-  padding: 2rem 1rem;
 }
-.lock img {
-  max-width: 12rem;
-  height: 5rem;
-  object-fit: contain;
+/* L'enseigne : on doit savoir d'un coup d'œil à quel commerce est la caisse. */
+.lock > header {
+  display: grid;
+  align-content: center;
+  gap: 0.35rem;
+  padding: 2rem clamp(1.5rem, 5vw, 4rem);
+  background: var(--ink);
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.lock .logo {
+  display: grid;
+  width: 5.5rem;
+  height: 5.5rem;
+  margin: 0 0 1.25rem;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ink);
+}
+.lock .logo svg {
+  font-size: 3rem;
+}
+.lock h1 {
+  margin-bottom: 0.5rem;
+  font-size: clamp(2.25rem, 5vw, 3.75rem);
+  line-height: 1.1;
+}
+.lock header p {
+  font-size: 1.125rem;
 }
 .lock .form {
-  width: min(24rem, 100%);
-  margin-top: 1rem;
+  align-content: center;
+  width: min(28rem, 100%);
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+.lock legend {
+  font-size: 1.25rem;
+}
+.lock .choices label {
+  align-content: center;
+}
+@media (max-width: 48rem) {
+  .lock {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .lock > header {
+    padding: 1.5rem;
+  }
+  .lock .logo {
+    width: 4rem;
+    height: 4rem;
+    margin-bottom: 0.75rem;
+  }
+  .lock .logo svg {
+    font-size: 2.25rem;
+  }
+  .lock .form {
+    align-content: start;
+  }
 }
 
 /* Fenêtres */

@@ -80,6 +80,11 @@ export function App() {
     return () => clearTimeout(timer)
   }, [notice])
 
+  const shop = state?.settings?.name
+  useEffect(() => {
+    if (shop) document.title = `${shop} | Bon Appoint`
+  }, [shop])
+
   // Chaque écran s'ouvre en haut, même quand on quitte le bas d'une longue page.
   useEffect(() => {
     window.scrollTo(0, 0)

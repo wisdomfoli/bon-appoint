@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { Seller, Settings } from '../shared/types.ts'
 import { api, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
+import { WORDS } from './format.ts'
+import { TYPE_ICONS } from './icons.ts'
 import { imageUrl } from './images.ts'
 
 /** Écran affiché tant qu'aucun vendeur n'a donné son code. La commande en cours reste en attente derrière. */
@@ -10,6 +12,7 @@ export function Lock({ settings, sellers, onOpen }: { settings: Settings; seller
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const ShopIcon = TYPE_ICONS[settings.type]
 
   async function open() {
     setBusy(true)
@@ -25,8 +28,15 @@ export function Lock({ settings, sellers, onOpen }: { settings: Settings; seller
   }
   return (
     <main className="lock">
-      {settings.logo && <img src={imageUrl({ image: settings.logo, name: '' })} alt="" />}
-      <h1>{settings.name}</h1>
+      <header>
+        <span className={settings.logo ? 'logo own' : 'logo'}>
+          {settings.logo ? <img src={imageUrl({ image: settings.logo, name: '' })} alt="" /> : <ShopIcon aria-hidden />}
+        </span>
+        <h1>{settings.name}</h1>
+        <p>{WORDS[settings.type].name}</p>
+        {settings.address && <p>{settings.address}</p>}
+        {settings.phone && <p>{settings.phone}</p>}
+      </header>
       <form
         className="form"
         onSubmit={(e) => {

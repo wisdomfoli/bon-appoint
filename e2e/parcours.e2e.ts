@@ -133,6 +133,8 @@ test('remise, clôture et codes vendeurs', async ({ page }) => {
   await page.getByRole('button', { name: 'Caisse', exact: true }).click()
   await savon.click()
   await page.getByRole('button', { name: 'Afi : verrouiller la caisse' }).click()
+  await expect(page.getByRole('heading', { name: 'Boutique Essai' })).toBeVisible()
+  await expect(page).toHaveTitle('Boutique Essai | Bon Appoint')
   await page.getByText('Koffi').click()
   await page.getByLabel('Code').fill('1111')
   await page.getByRole('button', { name: 'Ouvrir la caisse' }).click()
