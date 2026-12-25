@@ -97,7 +97,7 @@ export function Sales({ settings, refresh, isManager }: Props) {
       <div className="head">
         <h1>Ventes</h1>
         <div className="actions">
-          <button disabled={!sales?.length} onClick={() => download(`ventes-${from}${from === to ? '' : `-au-${to}`}.csv`, salesCsv(sales!))}>
+          <button disabled={!sales?.length} onClick={() => download(`ventes-${from}${from === to ? '' : `-au-${to}`}.csv`, new Blob([salesCsv(sales!)], { type: 'text/csv;charset=utf-8' }))}>
             <FileXlsIcon aria-hidden /> Exporter pour Excel
           </button>
           <button onClick={() => setClosing(true)}>

@@ -127,9 +127,12 @@ test('du premier lancement à l’avoir', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Enregistré', exact: true })).toBeEnabled()
   await expect(save).toBeEnabled()
 
+  await page.getByRole('button', { name: 'Télécharger une sauvegarde' }).click()
+  const saving = page.getByRole('dialog', { name: 'Télécharger une sauvegarde' })
+  await saving.getByLabel('Mot de passe de votre compte').fill(password)
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('link', { name: 'Télécharger une sauvegarde' }).click(),
+    saving.getByRole('button', { name: 'Télécharger' }).click(),
   ])
   expect(download.suggestedFilename()).toMatch(/^caisse-.*\.db$/)
   expect(readFileSync(await download.path()).subarray(0, 15).toString()).toBe('SQLite format 3')
@@ -171,15 +174,16 @@ test('remise, clôture et codes vendeurs', async ({ page }) => {
   await expect(page.getByRole('cell', { name: 'Il manque 100 F CFA' })).toBeVisible()
   await expect(page.getByText('500 F CFA retirés')).toBeVisible()
 
-  const add = async (name: string, code: string) => {
+  const add = async (name: string, code: string, first = false) => {
     await page.getByRole('button', { name: 'Ajouter un vendeur' }).click()
     await page.getByLabel('Nom', { exact: true }).fill(name)
     await page.getByLabel('Code (4 à 8 chiffres)').fill(code)
+    if (first) await page.getByLabel('Mot de passe de votre compte').fill(password)
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click()
     await expect(page.getByRole('button', { name: `Retirer ${name}` })).toBeVisible()
   }
   await page.getByRole('button', { name: 'Réglages' }).click()
-  await add('Afi', '1234')
+  await add('Afi', '1234', true)
   await add('Koffi', '5678')
 
   // La commande commencée survit au changement de vendeur.
@@ -255,8 +259,14 @@ test('un deuxième commerce a ses propres articles et vendeurs', async ({ page }
   // Archiver, télécharger, rétablir.
   await page.getByRole('button', { name: 'Archiver Boutique Essai' }).click()
   const archive = page.getByRole('dialog', { name: 'Archiver Boutique Essai ?' })
-  const [copy] = await Promise.all([page.waitForEvent('download'), archive.getByRole('link', { name: 'Télécharger ses données' }).click()])
+  await archive.getByLabel('Mot de passe de votre compte').fill('pas-le-bon-mot')
+  await archive.getByRole('button', { name: 'Archiver' }).click()
+  await expect(archive.getByText('Mot de passe faux.')).toBeVisible()
+  await archive.getByLabel('Mot de passe de votre compte').fill(password)
+  const [copy] = await Promise.all([page.waitForEvent('download'), archive.getByRole('button', { name: 'Télécharger' }).click()])
+  expect(copy.suggestedFilename()).toMatch(/^caisse-\d{4}-\d\d-\d\d\.db$/)
   expect(readFileSync(await copy.path()).subarray(0, 15).toString()).toBe('SQLite format 3')
+  await expect(archive.getByText('Copie téléchargée.')).toBeVisible()
   await archive.getByRole('button', { name: 'Archiver' }).click()
   const archived = page.getByRole('region', { name: 'Commerces archivés' })
   await expect(archived.getByText(/Sera effacé le/)).toBeVisible()
@@ -269,4 +279,52 @@ test('un deuxième commerce a ses propres articles et vendeurs', async ({ page }
   await expect(page.getByText('Commerce introuvable.')).toBeVisible()
   await page.getByRole('link', { name: 'Mes commerces' }).click()
   await expect(page.getByRole('heading', { name: 'Mes commerces' })).toBeVisible()
+})
+
+test("un appareil autorisé n'ouvre que sa caisse, jusqu'à ce qu'on le retire", async ({ page, browser }) => {
+  await signIn(page)
+  await page.getByRole('link', { name: 'Boutique Essai' }).click()
+  // Le propriétaire n'a pas besoin du code d'un gérant.
+  await page.getByRole('button', { name: 'Entrer avec le mot de passe du compte' }).click()
+  const entry = page.getByRole('dialog', { name: 'Entrer comme propriétaire' })
+  await entry.getByLabel('Mot de passe de votre compte').fill(password)
+  await entry.getByRole('button', { name: 'Ouvrir la caisse' }).click()
+  await page.getByRole('button', { name: 'Réglages' }).click()
+  await page.getByRole('button', { name: 'Autoriser un appareil' }).click()
+  const pairing = page.getByRole('dialog', { name: 'Autoriser un appareil' })
+  const code = await pairing.getByText(/^[A-Z]{4} [A-Z]{4}$/).innerText()
+
+  const tablet = await (await browser.newContext({ locale: 'fr-FR', viewport: { width: 820, height: 1180 } })).newPage()
+  const home = new URL('/', page.url()).href
+  await tablet.goto(home)
+  await tablet.getByRole('link', { name: /Relier cet appareil/ }).click()
+  await tablet.getByLabel("Code de l'appareil").fill('BCDF GHJK')
+  await tablet.getByLabel("Nom de l'appareil").fill('Tablette du comptoir')
+  await tablet.getByRole('button', { name: 'Relier cet appareil' }).click()
+  await expect(tablet.getByText("Ce code est faux ou n'est plus valable.")).toBeVisible()
+  await tablet.getByLabel("Code de l'appareil").fill(code.toLowerCase())
+  await tablet.getByRole('button', { name: 'Relier cet appareil' }).click()
+
+  await expect(tablet.getByText('Qui est à la caisse ?')).toBeVisible()
+  await expect(tablet.getByRole('link', { name: 'Mes commerces' })).toHaveCount(0)
+  await tablet.getByText('Koffi').click()
+  await tablet.getByLabel('Code').fill('5678')
+  await tablet.getByRole('button', { name: 'Ouvrir la caisse' }).click()
+  const savon = tablet.getByRole('region', { name: 'Articles' }).getByRole('button', { name: /Savon/ })
+  await savon.click()
+  await tablet.getByRole('button', { name: 'Encaisser' }).click()
+  await tablet.getByRole('button', { name: 'Valider le paiement' }).click()
+  await expect(tablet.getByText('Servi par Koffi')).toBeVisible()
+  await tablet.goto(home)
+  await expect(savon).toBeVisible()
+
+  await pairing.getByRole('button', { name: 'Fermer' }).click()
+  await page.getByRole('button', { name: 'Retirer Tablette du comptoir' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Retirer', exact: true }).click()
+  await expect(page.getByText('Appareil retiré.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Retirer Tablette du comptoir' })).toHaveCount(0)
+  await tablet.getByRole('button', { name: 'Ventes' }).click()
+  await expect(tablet.getByText("Cet appareil n'est plus autorisé.")).toBeVisible()
+  await tablet.getByRole('link', { name: 'Propriétaire ? Se connecter' }).click()
+  await expect(tablet.getByRole('heading', { name: 'Connexion' })).toBeVisible()
 })

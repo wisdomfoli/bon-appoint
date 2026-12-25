@@ -31,8 +31,8 @@ export function salesCsv(sales: Sale[]): string {
   return `\ufeff${[HEAD.join(';'), ...rows].join('\r\n')}\r\n`
 }
 
-export function download(name: string, content: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
+export function download(name: string, file: Blob) {
+  const url = URL.createObjectURL(file)
   const link = Object.assign(document.createElement('a'), { href: url, download: name })
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)

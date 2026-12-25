@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { dayIn } from '../shared/dates.ts'
 import { BUSINESS_TYPES, CURRENCIES, PAYMENTS, ROLES, STOCK_ACTIONS, type Seller } from '../shared/types.ts'
 import type { Db } from './db.ts'
+import type { Devices } from './devices.ts'
 import * as staff from './sellers.ts'
 import * as shop from './shop.ts'
 
@@ -136,14 +137,19 @@ export function sendCopy(db: Db, res: Response, next: NextFunction) {
   }
 }
 
-export function createApi(db: Db) {
+/**
+ * API d'un commerce. L'appelant a déjà vérifié l'accès et pose dans `res.locals` : `device`, le numéro de
+ * l'appareil autorisé, ou `confirm`, qui vérifie le mot de passe du compte propriétaire.
+ */
+export function createApi(db: Db, commerceId: string, devices: Devices) {
   const api = express.Router()
   const sessions = staff.createSessions(db)
   const token = (req: express.Request) => req.headers.cookie?.match(/(?:^|; )caisse=([0-9a-f]{64})/)?.[1] ?? ''
   const signIn = (res: Response, value: string) =>
     res.cookie('caisse', value, { httpOnly: true, sameSite: 'strict', path: res.req.baseUrl })
   const seller = (res: Response) => (res.locals.me as Seller | null)?.name ?? ''
-  const isManager = (res: Response) => !res.locals.sellers.length || res.locals.me?.role === 'gerant'
+  // Sans vendeur enregistré, tout est ouvert au compte propriétaire, mais un appareil autorisé ne fait que vendre.
+  const isManager = (res: Response) => res.locals.me?.role === 'gerant' || (!res.locals.sellers.length && !res.locals.device)
   const manager: RequestHandler = (_req, res, next) => {
     if (isManager(res)) next()
     else res.status(403).json({ error: 'Réservé au gérant.' })
@@ -151,7 +157,8 @@ export function createApi(db: Db) {
 
   api.use(localOnly, express.json({ limit: '500kb' }), (req, res, next) => {
     res.locals.sellers = staff.getSellers(db)
-    res.locals.me = sessions.find(token(req))
+    const me = sessions.find(token(req))
+    res.locals.me = me?.id === staff.OWNER.id && res.locals.device ? null : me
     next()
   })
 
@@ -159,7 +166,8 @@ export function createApi(db: Db) {
   api.get('/state', (_req, res) => {
     const { sellers, me } = res.locals
     const locked = sellers.length > 0 && !me
-    res.json(locked ? { settings: shop.getSettings(db), items: [], orders: [], sellers, me } : { ...shop.getState(db), sellers, me })
+    const shown = locked ? { settings: shop.getSettings(db), items: [], orders: [] } : shop.getState(db)
+    res.json({ ...shown, sellers, me, device: !!res.locals.device })
   })
   // Une photo remplacée change de numéro : le navigateur peut garder l'ancienne sans risque.
   api.get('/photos/:id', (req, res) =>
@@ -168,7 +176,13 @@ export function createApi(db: Db) {
       .set('Cache-Control', 'private, max-age=31536000, immutable')
       .send(shop.getPhoto(db, id.parse(req.params.id))),
   )
-  api.post('/login', (req, res) => {
+  api.post('/login', async (req, res) => {
+    // Code oublié : le propriétaire entre avec le mot de passe de son compte, jamais depuis un appareil autorisé.
+    if (req.body?.password !== undefined) {
+      if (!res.locals.confirm) throw new shop.ShopError(403, 'Réservé au propriétaire.')
+      await res.locals.confirm(req.body.password)
+      return void signIn(res, sessions.start(staff.OWNER.id)).json({})
+    }
     const body = z.object({ id, code: z.string().max(20) }).parse(req.body)
     signIn(res, sessions.login(body.id, body.code)).json({})
   })
@@ -181,8 +195,10 @@ export function createApi(db: Db) {
     res.json({})
   })
 
-  api.post('/sellers', manager, (req, res) => {
+  api.post('/sellers', manager, async (req, res) => {
     const body = z.object({ name: required(40, 'Donnez un nom.'), code, role: z.enum(ROLES) }).parse(req.body)
+    // Sinon il suffirait de se créer un code gérant pour télécharger la sauvegarde sans le mot de passe du compte.
+    if (!res.locals.sellers.length) await res.locals.confirm?.(req.body.password)
     const created = staff.addSeller(db, body.name, body.code, body.role)
     // Le premier gérant vient de se créer lui-même : il garde la main.
     if (!res.locals.sellers.length) signIn(res, sessions.start(created))
@@ -207,7 +223,20 @@ export function createApi(db: Db) {
     res.json(shop.saveSettings(db, settings, examples))
   })
 
-  api.get('/backup', manager, (_req, res, next) => sendCopy(db, res, next))
+  // Le fichier contient tout : il faut un code gérant. Sans vendeur, le propriétaire passe par /export et son mot de passe.
+  api.get('/backup', manager, (_req, res, next) => {
+    if (!res.locals.me) throw new shop.ShopError(403, 'Confirmez avec le mot de passe de votre compte.')
+    sendCopy(db, res, next)
+  })
+
+  api.get('/devices', manager, (_req, res) =>
+    void res.json(devices.list(commerceId).map((d) => ({ ...d, current: d.id === res.locals.device }))),
+  )
+  api.post('/devices/code', manager, (_req, res) => void res.status(201).json(devices.newCode(commerceId)))
+  api.delete('/devices/:id', manager, (req, res) => {
+    devices.remove(commerceId, id.parse(req.params.id))
+    res.json({})
+  })
 
   api.post('/items', manager, (req, res) => {
     const { item, stock } = z.object({ item: itemBody, stock: stockQty }).parse(req.body)

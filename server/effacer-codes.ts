@@ -6,7 +6,7 @@ import { printMail } from './courrier.ts'
 
 const dir = resolve(process.env.CAISSE_DATA ?? 'data')
 const accounts = await openAccounts(dir, 'http://localhost', printMail)
-const commerces = openCommerces(dir, accounts.owner)
+const commerces = openCommerces(dir, accounts)
 const wanted = process.argv[2]
 const found = commerces.list().filter((c) => !wanted || c.id === wanted || c.name === wanted)
 if (found.length === 1) {

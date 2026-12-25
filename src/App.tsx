@@ -2,12 +2,14 @@ import { ChartBarIcon, CheckCircleIcon, DownloadSimpleIcon, GearSixIcon, Package
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { CartLine, Discount, State } from '../shared/types.ts'
 import welcome from './accueil.webp'
-import { api, apiUrl, message } from './api.ts'
+import { api, apiUrl, commerceId, exportCommerce, message } from './api.ts'
+import { Devices } from './Devices.tsx'
 import { ConfirmDialog } from './Dialog.tsx'
 import { Help } from './Help.tsx'
 import { TYPE_ICONS } from './icons.ts'
 import { imageUrl } from './images.ts'
 import { Lock } from './Lock.tsx'
+import { PasswordDialog } from './PasswordDialog.tsx'
 import { Sales } from './Sales.tsx'
 import { Sellers } from './Sellers.tsx'
 import { SettingsForm } from './SettingsForm.tsx'
@@ -53,6 +55,7 @@ export function App() {
   const [cart, setCart] = useState(EMPTY_CART)
   const [leaving, setLeaving] = useState('')
   const [switching, setSwitching] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<{ text: string } | null>(null)
 
   /** Relit les données. `done` confirme à l'écran ce qui vient d'être enregistré. */
@@ -76,8 +79,16 @@ export function App() {
   useEffect(() => {
     void refresh()
     const lock = () => void refresh()
+    // Un autre appareil a pu vendre entre-temps.
+    const again = () => void (document.visibilityState === 'visible' && refresh())
+    const timer = setInterval(again, 30_000)
     window.addEventListener('caisse-verrouillee', lock)
-    return () => window.removeEventListener('caisse-verrouillee', lock)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('caisse-verrouillee', lock)
+      document.removeEventListener('visibilitychange', again)
+    }
   }, [refresh])
   useEffect(() => {
     const timer = setTimeout(() => setNotice(null), 2500)
@@ -109,7 +120,7 @@ export function App() {
       </main>
     ) : null
 
-  const { settings, items, orders, sellers, me } = state
+  const { settings, items, orders, sellers, me, device } = state
   if (!settings)
     return (
       <main className="setup">
@@ -149,12 +160,12 @@ export function App() {
   if (sellers.length && !me)
     return (
       <>
-        <Lock {...{ settings, sellers }} onOpen={refresh} onLeave={leave} />
+        <Lock {...{ settings, sellers, device }} onOpen={refresh} onLeave={leave} />
         {leaveDialog}
       </>
     )
 
-  const isManager = me?.role !== 'vendeur'
+  const isManager = me ? me.role === 'gerant' : !device
   const tabs = Object.entries(TABS).filter(([key]) => isManager || (key !== 'stock' && key !== 'reglages'))
   const shown = tabs.some(([key]) => key === tab) ? tab : 'caisse'
   const ShopIcon = TYPE_ICONS[settings.type]
@@ -169,7 +180,7 @@ export function App() {
   return (
     <div className="app">
       <nav className="rail" aria-label="Écrans">
-        {isManager ? (
+        {isManager && !device ? (
           <button className="shop" title="Changer de commerce" aria-label={`${settings.name} : changer de commerce`} onClick={() => setSwitching(true)}>
             {sign}
           </button>
@@ -189,34 +200,51 @@ export function App() {
           {error}
         </p>
       )}
-      {shown === 'caisse' && <Till {...{ settings, items, orders, cart, setCart, refresh, me, isManager }} onSwitch={() => setSwitching(true)} />}
+      {shown === 'caisse' && <Till {...{ settings, items, orders, cart, setCart, refresh, me, isManager }} onSwitch={device ? undefined : () => setSwitching(true)} />}
       {shown === 'stock' && <Stock {...{ settings, items, refresh }} />}
       {shown === 'ventes' && <Sales {...{ settings, refresh, isManager }} />}
       {shown === 'reglages' && (
         <main className="page narrow">
           <header className="head">
             <h1>Réglages</h1>
-            <button onClick={() => setSwitching(true)}>
-              <StorefrontIcon aria-hidden /> Changer de commerce
-            </button>
+            {!device && (
+              <button onClick={() => setSwitching(true)}>
+                <StorefrontIcon aria-hidden /> Changer de commerce
+              </button>
+            )}
           </header>
           <SettingsForm settings={settings} locked={items.length > 0} onSaved={() => refresh('Réglages enregistrés.')} />
           <Sellers {...{ sellers, refresh }} />
+          <Devices hasSellers={sellers.length > 0} timeZone={settings.timeZone} refresh={refresh} />
           <section className="panel">
             <h2>Sauvegarde</h2>
             <p>
               Un seul fichier contient vos articles, vos ventes et vos réglages. Gardez-en une copie ailleurs que sur cet
               ordinateur, en lieu sûr : il contient aussi les noms de vos clients.
             </p>
-            <a className="button" href={apiUrl('/backup')} download>
-              <DownloadSimpleIcon aria-hidden /> Télécharger une sauvegarde
-            </a>
+            {me ? (
+              <a className="button" href={apiUrl('/backup')} download>
+                <DownloadSimpleIcon aria-hidden /> Télécharger une sauvegarde
+              </a>
+            ) : (
+              <button onClick={() => setSaving(true)}>
+                <DownloadSimpleIcon aria-hidden /> Télécharger une sauvegarde
+              </button>
+            )}
           </section>
         </main>
       )}
       {switching && <SwitchDialog onLeave={leave} onClose={() => setSwitching(false)} />}
       {leaveDialog}
-      {shown === 'aide' && <Help type={settings.type} onStart={() => setTab('caisse')} />}
+      {saving && (
+        <PasswordDialog
+          title="Télécharger une sauvegarde"
+          text="Le fichier contient toutes vos ventes et les noms de vos clients."
+          actions={[{ label: 'Télécharger', run: (password) => exportCommerce(commerceId()!, password) }]}
+          onClose={() => setSaving(false)}
+        />
+      )}
+      {shown === 'aide' && <Help type={settings.type} device={device} onStart={() => setTab('caisse')} />}
     </div>
   )
 }

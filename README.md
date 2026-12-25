@@ -41,11 +41,19 @@ Un double-clic sur `Caisse.command` (Mac) ou `Caisse.bat` (Windows 10 ou plus r�
 
 Variables facultatives : `PORT` (4300 par défaut) et `CAISSE_DATA` (dossier des données, `data` par défaut).
 
+## Appareils des vendeurs
+
+Dans Réglages, « Autoriser un appareil » donne un code valable 10 minutes, pour une seule fois. Sur l'autre appareil, on l'écrit à l'adresse `/appareil`. L'appareil n'ouvre alors que cette caisse, et le compte éventuellement connecté y est fermé. « Retirer » le bloque dès l'appel suivant.
+
+Un vendeur tape son code une fois par jour (16 heures). Le propriétaire peut entrer dans une caisse verrouillée avec le mot de passe de son compte.
+
+Tant que la caisse ne répond qu'à cet ordinateur, un appareil se teste dans un autre navigateur ou une fenêtre privée.
+
 ## Données et sauvegardes
 
-Chaque commerce a son fichier dans `data/commerces`, photos et logo compris. `data/comptes.db` contient les comptes et la liste des commerces. `data/secret.key` signe les connexions : ne la partagez pas. Elle n'est pas dans les sauvegardes. Si elle manque, une autre est créée et chacun se reconnecte. Une copie datée de l'ensemble est créée chaque jour dans `data/sauvegardes`. Ces copies sont sur le même disque : dans Réglages, « Télécharger une sauvegarde » donne un fichier à garder sur une clé ou dans le cloud.
+Chaque commerce a son fichier dans `data/commerces`, photos et logo compris. `data/comptes.db` contient les comptes, la liste des commerces et les appareils autorisés. `data/secret.key` signe les connexions : ne la partagez pas. Elle n'est pas dans les sauvegardes. Si elle manque, une autre est créée et chacun se reconnecte. Une copie datée de l'ensemble est créée chaque jour dans `data/sauvegardes`. Ces copies sont sur le même disque : dans Réglages, « Télécharger une sauvegarde » donne un fichier à garder sur une clé ou dans le cloud.
 
-Un commerce archivé ne vend plus et peut être rétabli pendant 30 jours, puis son fichier est effacé. Les copies déjà faites dans `data/sauvegardes` restent. Avant d'archiver, « Télécharger ses données » donne le fichier du commerce.
+Un commerce archivé ne vend plus et peut être rétabli pendant 30 jours, puis son fichier est effacé. Les copies déjà faites dans `data/sauvegardes` restent. Avant d'archiver, « Télécharger ses données » donne le fichier du commerce. Archiver et télécharger demandent le mot de passe du compte. Un gérant télécharge aussi une sauvegarde dans Réglages, avec son code.
 
 Pour restaurer un commerce : arrêter la caisse, supprimer les fichiers `-wal` et `-shm` qui portent son numéro, remplacer son fichier `.db` par la copie du même nom, relancer.
 
@@ -65,7 +73,7 @@ Une base `data/caisse.db` d'une version précédente n'est pas encore reprise. E
 ## Limites
 
 - La caisse ne répond qu'à l'ordinateur sur lequel elle tourne.
-- Les vendeurs utilisent la caisse dans le navigateur où le propriétaire est connecté. Ils peuvent donc y ouvrir « Mes commerces », voir les ventes, télécharger les données et archiver un commerce. Les appareils autorisés régleront ce point.
+- Dans un navigateur où le compte du propriétaire reste ouvert, tout le monde voit « Mes commerces » et les ventes du jour. Reliez plutôt un appareil pour les vendeurs.
 - Les codes vendeurs sont facultatifs et règlent qui fait quoi à l'écran. Ils ne protègent pas les fichiers : une personne qui sait ouvrir un terminal sur cet ordinateur peut les effacer.
 - Le logiciel n'est certifié dans aucun pays. Vérifiez vos obligations avant de l'utiliser pour de vraies ventes.
 - « Mobile money » et « Carte » notent le moyen de paiement. Aucun paiement n'est déclenché.

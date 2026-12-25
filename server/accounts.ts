@@ -136,6 +136,20 @@ export async function openAccounts(dir: string, origin: string, sendMail: (mail:
       for (const cookie of headers.getSetCookie()) res.append('Set-Cookie', cookie)
       return response?.user.id ?? null
     },
+    /** Vérifie le mot de passe du compte connecté. L'appelant limite le nombre d'essais. */
+    async confirm(req: Request, password: string): Promise<boolean> {
+      try {
+        return (await auth.api.verifyPassword({ body: { password }, headers: fromNodeHeaders(req.headers) })).status
+      } catch (err) {
+        if (err instanceof APIError && err.body?.code === 'INVALID_PASSWORD') return false
+        throw err
+      }
+    },
+    /** Ferme la session de ce navigateur, ici et sur le serveur. */
+    async signOut(req: Request, res: Response) {
+      const { headers } = await auth.api.signOut({ headers: fromNodeHeaders(req.headers), returnHeaders: true })
+      for (const cookie of headers.getSetCookie()) res.append('Set-Cookie', cookie)
+    },
     /** Donne le lien d'inscription, valable 7 jours et pour cette adresse seulement. Une nouvelle invitation remplace la précédente. */
     invite(email: string): string {
       const token = randomBytes(24).toString('base64url')

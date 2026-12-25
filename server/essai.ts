@@ -20,7 +20,7 @@ export async function startTest() {
 
   const open = async () => {
     const accounts = await openAccounts(dir, origin, (mail) => void mails.push(mail))
-    return { accounts, commerces: openCommerces(dir, accounts.owner) }
+    return { accounts, commerces: openCommerces(dir, accounts) }
   }
   let parts = await open()
   app.use('/api/auth', (req, res, next) => parts.accounts.router(req, res, next))

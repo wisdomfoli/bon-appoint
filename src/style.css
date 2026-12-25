@@ -1387,7 +1387,8 @@ summary + .form {
   display: grid;
   gap: 1.25rem;
 }
-.lock .form a:not(.button) {
+.lock .form a:not(.button),
+.lock .link {
   justify-self: start;
   padding: 0.35rem 0;
   color: var(--green);
@@ -1424,6 +1425,32 @@ summary + .form {
   .lock .form {
     align-content: start;
   }
+}
+
+/* Liens de même apparence, même quand l'un est un bouton. */
+.lock .link {
+  min-height: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+}
+
+/* Code d'appareil */
+.code {
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+input.code {
+  font-size: 1.25rem;
+  text-transform: uppercase;
+}
+.steps {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
 }
 
 /* Fenêtres */

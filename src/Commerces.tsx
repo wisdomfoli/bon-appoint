@@ -1,11 +1,11 @@
 import { ArchiveIcon, ArrowCounterClockwiseIcon, DownloadSimpleIcon, PlusIcon, SignOutIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useState, type MouseEvent } from 'react'
 import type { CommerceSummary, Currency } from '../shared/types.ts'
-import { account, commerces, message } from './api.ts'
+import { account, commerces, exportCommerce, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
-import { ConfirmDialog } from './Dialog.tsx'
 import { money, WORDS } from './format.ts'
 import { TYPE_ICONS } from './icons.ts'
+import { PasswordDialog } from './PasswordDialog.tsx'
 
 const day = (iso: string | number) => new Date(iso).toLocaleDateString('fr', { day: 'numeric', month: 'long', year: 'numeric' })
 
@@ -43,15 +43,10 @@ export function CommerceList({ list, current, onOpen, onArchive }: {
   )
 }
 
-const Export = ({ id }: { id: string }) => (
-  <a className="button" href={`/api/commerces/${id}/export`} download>
-    <DownloadSimpleIcon aria-hidden /> Télécharger ses données
-  </a>
-)
-
 export function Commerces() {
   const [list, setList] = useState<CommerceSummary[] | null>(null)
   const [archiving, setArchiving] = useState<CommerceSummary | null>(null)
+  const [exporting, setExporting] = useState<CommerceSummary | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -96,9 +91,9 @@ export function Commerces() {
       await account('/sign-out')
       location.assign('/')
     })
-  const move = (id: string, action: 'archive' | 'restore') =>
+  const restore = (id: string) =>
     run(async () => {
-      await commerces('POST', `/${id}/${action}`)
+      await commerces('POST', `/${id}/restore`)
       await load()
     })
 
@@ -150,10 +145,12 @@ export function Commerces() {
                       Sera effacé le {day(c.erasedAt!)}
                     </p>
                     <div className="actions">
-                      <button disabled={busy} aria-label={`Rétablir ${c.name}`} onClick={() => void move(c.id, 'restore')}>
+                      <button disabled={busy} aria-label={`Rétablir ${c.name}`} onClick={() => void restore(c.id)}>
                         <ArrowCounterClockwiseIcon aria-hidden /> Rétablir
                       </button>
-                      <Export id={c.id} />
+                      <button aria-label={`Télécharger les données de ${c.name}`} onClick={() => setExporting(c)}>
+                        <DownloadSimpleIcon aria-hidden /> Télécharger ses données
+                      </button>
                     </div>
                   </li>
                 ))}
@@ -163,19 +160,35 @@ export function Commerces() {
         </>
       )}
       {archiving && (
-        <ConfirmDialog
+        <PasswordDialog
           title={`Archiver ${archiving.name} ?`}
-          text={
-            <>
-              Sa caisse se ferme tout de suite. Vous pouvez le rétablir jusqu'au {day(Date.now() + 30 * 86_400_000)}. Ensuite, ses
-              articles, ses ventes et ses factures sont effacés. Gardez-en une copie : la loi peut vous demander vos factures
-              pendant plusieurs années.
-            </>
-          }
-          extra={<Export id={archiving.id} />}
-          action="Archiver"
-          onConfirm={() => void move(archiving.id, 'archive')}
+          text={`Sa caisse se ferme tout de suite. Vous pouvez le rétablir jusqu'au ${day(Date.now() + 30 * 86_400_000)}. Ensuite, ses articles, ses ventes et ses factures sont effacés. Gardez-en une copie : la loi peut vous demander vos factures pendant plusieurs années.`}
+          actions={[
+            {
+              label: 'Télécharger',
+              run: async (password) => {
+                await exportCommerce(archiving.id, password)
+                return 'Copie téléchargée. Vous pouvez archiver.'
+              },
+            },
+            {
+              label: 'Archiver',
+              danger: true,
+              run: async (password) => {
+                await commerces('POST', `/${archiving.id}/archive`, { password })
+                await load()
+              },
+            },
+          ]}
           onClose={() => setArchiving(null)}
+        />
+      )}
+      {exporting && (
+        <PasswordDialog
+          title={`Données de ${exporting.name}`}
+          text="Le fichier contient toutes ses ventes et les noms de ses clients."
+          actions={[{ label: 'Télécharger', run: (password) => exportCommerce(exporting.id, password) }]}
+          onClose={() => setExporting(null)}
         />
       )}
     </main>

@@ -24,7 +24,7 @@ type Props = {
   refresh: (done?: string) => Promise<void>
   me: Seller | null
   isManager: boolean
-  onSwitch: () => void
+  onSwitch?: () => void
 }
 
 export function Till({ settings, items, orders, cart, setCart, refresh, me, isManager, onSwitch }: Props) {
@@ -144,7 +144,7 @@ export function Till({ settings, items, orders, cart, setCart, refresh, me, isMa
           <div>
             <div className="title">
               <h1>{settings.name}</h1>
-              {isManager && (
+              {isManager && onSwitch && (
                 <button className="round" aria-label="Changer de commerce" onClick={onSwitch}>
                   <CaretDownIcon weight="bold" aria-hidden />
                 </button>

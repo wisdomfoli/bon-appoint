@@ -11,7 +11,7 @@ const ARTICLES: Record<BusinessType, string> = {
     'Une prestation n’a pas de stock : laissez « Suivre le stock » décoché. Cochez-le pour les produits que vous vendez en plus.',
 }
 
-export function Help({ type, onStart }: { type: BusinessType; onStart: () => void }) {
+export function Help({ type, device, onStart }: { type: BusinessType; device: boolean; onStart: () => void }) {
   const topics: [title: string, text: ReactNode][] = [
     [
       'Vendre',
@@ -86,6 +86,19 @@ export function Help({ type, onStart }: { type: BusinessType; onStart: () => voi
         Dans Réglages, ajoutez-vous d'abord : vous devenez gérant. Ajoutez ensuite vos vendeurs. Pour changer de personne, touchez le
         nom affiché en haut de la caisse.
       </p>,
+    ],
+    [
+      'Vendre sur un autre appareil',
+      device ? (
+        <p>
+          Cet appareil n'ouvre que cette caisse. Le propriétaire peut <a href="/connexion">se connecter à son compte</a>.
+        </p>
+      ) : (
+        <p>
+          Dans Réglages, touchez « Autoriser un appareil », puis tapez le code sur la tablette ou le téléphone du vendeur. Un
+          appareil perdu ? Touchez « Retirer » : il n'ouvre plus rien.
+        </p>
+      ),
     ],
     [
       'Protéger vos données',

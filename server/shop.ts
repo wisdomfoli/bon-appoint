@@ -74,7 +74,7 @@ export function getItems(db: Db): Item[] {
 const packDiscount = (d?: Discount | null) => (d ? JSON.stringify(d) : '')
 const readDiscount = (text: string): Discount | null => (text ? JSON.parse(text) : null)
 
-export function getState(db: Db): Omit<State, 'sellers' | 'me'> {
+export function getState(db: Db): Omit<State, 'sellers' | 'me' | 'device'> {
   const lines = all<LineInput & { orderId: number; discount: string }>(db, 'SELECT * FROM order_lines ORDER BY rowid')
   type Row = Omit<OpenOrder, 'lines' | 'discount'> & { discount: string }
   const orders = all<Row>(db, 'SELECT * FROM orders ORDER BY id').map((o) => ({

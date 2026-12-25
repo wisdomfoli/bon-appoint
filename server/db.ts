@@ -85,6 +85,11 @@ export function openDb(path: string): Db {
       role TEXT NOT NULL CHECK (role IN ('vendeur', 'gerant')),
       hash TEXT NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS sessions (
+      hash TEXT PRIMARY KEY,
+      sellerId INTEGER NOT NULL,
+      expiresAt TEXT NOT NULL
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS closings (
       id INTEGER PRIMARY KEY,
       closedAt TEXT NOT NULL,

@@ -108,6 +108,7 @@ const ROUTES = [
   'PUT /settings', 'GET /backup', 'POST /items', 'PUT /items/1', 'DELETE /items/1', 'GET /items/1/moves', 'POST /stock',
   'POST /orders', 'DELETE /orders/1', 'GET /sales?from=2026-01-01&to=2026-12-31', 'POST /sales', 'POST /sales/1/refund',
   'GET /closings?from=2026-01-01&to=2026-12-31', 'GET /closings/next', 'POST /closings',
+  'GET /devices', 'POST /devices/code', 'DELETE /devices/1',
 ]
 
 test("chaque adresse d'un commerce est fermée sans connexion et avec le compte d'un autre", async () => {
@@ -116,7 +117,7 @@ test("chaque adresse d'un commerce est fermée sans connexion et avec le compte 
   // Ouvert par sa propriétaire : le commerce est déjà en mémoire quand l'autre compte essaie.
   expect((await t.call('GET', `/commerces/${id}/state`, undefined, ama)).status).toBe(200)
 
-  for (const route of [...ROUTES, 'POST /archive', 'POST /restore', 'GET /export', 'GET ', 'POST ']) {
+  for (const route of [...ROUTES, 'POST /archive', 'POST /restore', 'POST /export', 'GET ', 'POST ']) {
     const [method, path] = route.split(' ')
     const body = method === 'GET' ? undefined : {}
     const target = path ? `/commerces/${id}${path}` : '/commerces'
@@ -130,9 +131,10 @@ test("chaque adresse d'un commerce est fermée sans connexion et avec le compte 
 
 test('la liste des adresses testées suit celle du serveur', async () => {
   const { createApi } = await import('./app.ts')
+  const { openDevices } = await import('./devices.ts')
   const { openDb } = await import('./db.ts')
   type Layer = { route?: { path: string; methods: Record<string, boolean> } }
-  const served = (createApi(openDb(':memory:')).stack as unknown as Layer[]).flatMap(({ route }) =>
+  const served = (createApi(openDb(':memory:'), 'x', openDevices(openDb(':memory:'))).stack as unknown as Layer[]).flatMap(({ route }) =>
     route ? Object.keys(route.methods).map((m) => `${m.toUpperCase()} ${route.path.replace(':id', '1')}`) : [],
   )
   expect(ROUTES.map((r) => r.split('?')[0]).sort()).toEqual(served.sort())

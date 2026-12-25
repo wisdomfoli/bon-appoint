@@ -1,4 +1,4 @@
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
 import type { Role, Seller } from '../shared/types.ts'
 import { transaction, type Db } from './db.ts'
 import { ShopError } from './shop.ts'
@@ -36,21 +36,30 @@ export function removeSeller(db: Db, id: number) {
   })
 }
 
-/** Sessions en mémoire : redémarrer la caisse redemande le code. */
+const SESSION_LIFE = 16 * 3_600_000
+/** Le propriétaire entré avec le mot de passe de son compte. Il n'est pas dans la liste des vendeurs. */
+export const OWNER: Seller = { id: 0, name: 'Propriétaire', role: 'gerant' }
+
+/** Sessions gardées en base : elles survivent à un redémarrage et durent une journée de travail. */
 export function createSessions(db: Db) {
-  const open = new Map<string, number>()
   const failures = new Map<number, { count: number; until: number }>()
+  const sha256 = (token: string) => createHash('sha256').update(token).digest('hex')
+  const now = () => new Date().toISOString()
 
   const start = (id: number) => {
     const token = randomBytes(32).toString('hex')
-    open.set(token, id)
+    db.prepare('DELETE FROM sessions WHERE expiresAt <= ?').run(now())
+    db.prepare('INSERT INTO sessions VALUES (?, ?, ?)').run(sha256(token), id, new Date(Date.now() + SESSION_LIFE).toISOString())
     return token
   }
   return {
     start,
-    find: (token: string) => getSellers(db).find((s) => s.id === open.get(token)) ?? null,
-    stop: (token: string) => void open.delete(token),
-    stopAll: (id: number) => open.forEach((seller, token) => seller === id && open.delete(token)),
+    find(token: string): Seller | null {
+      const row = db.prepare('SELECT sellerId FROM sessions WHERE hash = ? AND expiresAt > ?').get(sha256(token), now())
+      return (row && [OWNER, ...getSellers(db)].find((s) => s.id === row.sellerId)) ?? null
+    },
+    stop: (token: string) => void db.prepare('DELETE FROM sessions WHERE hash = ?').run(sha256(token)),
+    stopAll: (id: number) => void db.prepare('DELETE FROM sessions WHERE sellerId = ?').run(id),
     login(id: number, code: string) {
       const failed = failures.get(id) ?? { count: 0, until: 0 }
       if (failed.until > Date.now()) throw new ShopError(429, 'Trop de codes faux. Attendez une minute.')

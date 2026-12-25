@@ -31,7 +31,7 @@ export function Sellers({ sellers, refresh }: Props) {
     const code = String(form.get('code'))
     if (editing !== 'new') return run(() => api('PUT', `/sellers/${editing!.id}/code`, { code }), 'Code changé.')
     const role = sellers.length ? form.get('role') : 'gerant'
-    return run(() => api('POST', '/sellers', { name: form.get('name'), code, role }), 'Vendeur ajouté.')
+    return run(() => api('POST', '/sellers', { name: form.get('name'), code, role, password: form.get('password') ?? undefined }), 'Vendeur ajouté.')
   }
   const failed = error && (
     <p className="error" role="alert">
@@ -116,6 +116,12 @@ export function Sellers({ sellers, refresh }: Props) {
                 maxLength={8}
               />
             </label>
+            {editing === 'new' && !sellers.length && (
+              <label>
+                Mot de passe de votre compte
+                <input name="password" type="password" required maxLength={128} autoComplete="current-password" />
+              </label>
+            )}
             {failed}
             <BusyButton className="primary" busy={busy}>
               Enregistrer

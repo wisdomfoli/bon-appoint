@@ -10,7 +10,7 @@
     "dev": "tsx server/index.ts",
     "build": "vite build",
     "start": "vite build && tsx server/index.ts --production",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=20000",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",

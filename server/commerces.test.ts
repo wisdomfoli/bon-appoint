@@ -51,8 +51,8 @@ test('deux commerces ouverts ensemble ne se mélangent pas', async () => {
 
 test("le code d'un vendeur n'ouvre que son commerce", async () => {
   const [a, b] = [await create('A'), await create('B')]
-  const inA = (await call('POST', `/${a}/sellers`, { name: 'Afi', code: '1234', role: 'gerant' })).setCookie
-  await call('POST', `/${b}/sellers`, { name: 'Afi', code: '1234', role: 'gerant' })
+  const inA = (await call('POST', `/${a}/sellers`, { name: 'Afi', code: '1234', role: 'gerant', password: PASSWORD })).setCookie
+  await call('POST', `/${b}/sellers`, { name: 'Afi', code: '1234', role: 'gerant', password: PASSWORD })
   expect(inA).toContain(`Path=/api/commerces/${a};`)
   const cookie = inA.split(';')[0]
   expect((await call('GET', `/${a}/closings/next`, undefined, cookie)).status).toBe(200)
@@ -134,20 +134,22 @@ test('un commerce archivé ne vend plus, se rétablit, puis s’efface après 30
     account = (await t.call('POST', '/auth/sign-in/email', { email: 'ama@essai.test', password: PASSWORD })).cookie
   }
   vi.useFakeTimers({ now: new Date('2026-12-25T10:00:00Z'), toFake: ['Date'] })
-  expect((await call('POST', `/${a}/archive`, {})).status).toBe(200)
+  expect((await call('POST', `/${a}/archive`, { password: PASSWORD })).status).toBe(200)
   expect((await list())[0]).toMatchObject({ id: a, name: 'A', erasedAt: '2027-01-24T10:00:00.000Z' })
   expect((await call('GET', `/${a}/state`)).status).toBe(410)
   expect((await call('POST', `/${a}/sales`, {})).status).toBe(410)
   // Archiver une deuxième fois ne repousse pas la date.
   vi.setSystemTime(new Date('2027-01-24T09:59:00Z'))
-  await call('POST', `/${a}/archive`, {})
+  await call('POST', `/${a}/archive`, { password: PASSWORD })
   t.commerces.eraseExpired()
   await again()
   expect((await call('POST', `/${a}/restore`, {})).status).toBe(200)
   expect((await list())[0].erasedAt).toBeNull()
   expect((await call<Sale[]>('GET', `/${a}/sales?from=2026-01-01&to=2027-12-31`)).body.map((s) => s.number)).toEqual([sale.number])
 
-  await call('POST', `/${a}/archive`, {})
+  // Un appareil encore autorisé n'empêche pas l'effacement.
+  await t.call('POST', '/commerces/appareil', { code: (await call<{ code: string }>('POST', `/${a}/devices/code`, {})).body.code, name: 'x' })
+  await call('POST', `/${a}/archive`, { password: PASSWORD })
   vi.setSystemTime(new Date('2027-02-23T09:58:00Z'))
   await again()
   t.commerces.eraseExpired()
@@ -162,15 +164,15 @@ test('un commerce archivé ne vend plus, se rétablit, puis s’efface après 30
 
 test('le propriétaire télécharge son commerce, même archivé ou protégé par un code vendeur', async () => {
   const a = await create('A')
-  await call('POST', `/${a}/sellers`, { name: 'Afi', code: '1234', role: 'gerant' })
-  await call('POST', `/${a}/archive`, {})
-  const res = await call<string>('GET', `/${a}/export`)
+  await call('POST', `/${a}/sellers`, { name: 'Afi', code: '1234', role: 'gerant', password: PASSWORD })
+  await call('POST', `/${a}/archive`, { password: PASSWORD })
+  const res = await call<string>('POST', `/${a}/export`, { password: PASSWORD })
   expect([res.status, res.body.slice(0, 15)]).toEqual([200, 'SQLite format 3'])
 })
 
 test('un compte a 20 commerces au plus, archivés compris', async () => {
   const { id } = (await call<{ id: string }>('POST', '')).body
-  await call('POST', `/${id}/archive`, {})
+  await call('POST', `/${id}/archive`, { password: PASSWORD })
   for (let i = 1; i < 20; i++) expect((await call('POST', '')).status).toBe(201)
   expect((await call('POST', '')).status).toBe(409)
   const other = await t.owner('kofi@essai.test')

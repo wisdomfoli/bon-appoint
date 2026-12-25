@@ -14,7 +14,7 @@ if (production) process.env.NODE_ENV = 'production'
 const dir = resolve(process.env.CAISSE_DATA ?? 'data')
 const port = Number(process.env.PORT ?? 4300)
 const accounts = await openAccounts(dir, `http://localhost:${port}`, printMail)
-const commerces = openCommerces(dir, accounts.owner)
+const commerces = openCommerces(dir, accounts)
 
 // shortcut: ces copies restent sur le même disque, à remplacer par une copie chez un autre fournisseur au lot 6
 const upkeep = () => {
@@ -32,7 +32,7 @@ if (production) {
   app.use('/api/auth', accounts.router)
   app.use('/api/commerces', commerces.router)
   app.use(express.static('dist'))
-  app.get(['/commerces/:id', '/inscription', '/mot-de-passe'], (_req, res) => res.sendFile('index.html', { root: 'dist' }))
+  app.get(['/commerces/:id', '/inscription', '/mot-de-passe', '/appareil', '/connexion'], (_req, res) => res.sendFile('index.html', { root: 'dist' }))
 } else {
   app.use('/api/auth', accounts.router)
   app.use('/api/commerces', commerces.router)

@@ -1,6 +1,6 @@
 import { StorefrontIcon } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
-import { account, message } from './api.ts'
+import { account, commerces, message } from './api.ts'
 import { BusyButton } from './BusyButton.tsx'
 
 const token = () => location.hash.slice(1)
@@ -104,6 +104,40 @@ export function SignIn({ onOpen }: { onOpen: () => void }) {
         <Password />
       </Form>
       <a href="/mot-de-passe">Mot de passe oublié ?</a>
+      <a href="/appareil">Vendeur ? Relier cet appareil à une caisse</a>
+    </Page>
+  )
+}
+
+export function LinkDevice({ removed }: { removed: boolean }) {
+  return (
+    <Page title="Relier cet appareil">
+      {removed && (
+        <p>
+          <b>Cet appareil n'est plus autorisé.</b>
+        </p>
+      )}
+      <p>
+        Le code se trouve dans Réglages, «&nbsp;Autoriser un appareil&nbsp;». Cet appareil n'ouvrira que cette caisse. Si un compte y est
+        connecté, il sera déconnecté.
+      </p>
+      <Form
+        action="Relier cet appareil"
+        onSend={async (form) => {
+          const { id } = await commerces<{ id: string }>('POST', '/appareil', { code: form.get('code'), name: form.get('name') })
+          location.assign(`/commerces/${id}`)
+        }}
+      >
+        <label>
+          Code de l'appareil
+          <input name="code" className="code" required maxLength={12} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+        </label>
+        <label>
+          Nom de l'appareil
+          <input name="name" required maxLength={40} autoComplete="off" placeholder="Tablette du comptoir" />
+        </label>
+      </Form>
+      <a href="/connexion">Propriétaire ? Se connecter</a>
     </Page>
   )
 }

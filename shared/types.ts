@@ -60,7 +60,16 @@ export const ROLES = ['vendeur', 'gerant'] as const
 export type Role = (typeof ROLES)[number]
 export type Seller = { id: number; name: string; role: Role }
 /** Sans vendeur enregistré, la caisse est ouverte à tous. Avec, `me` est vide tant que personne n'a donné son code. */
-export type State = { settings: Settings | null; items: Item[]; orders: OpenOrder[]; sellers: Seller[]; me: Seller | null }
+export type State = {
+  settings: Settings | null
+  items: Item[]
+  orders: OpenOrder[]
+  sellers: Seller[]
+  me: Seller | null
+  /** Ouvert par un appareil autorisé, sans le compte du propriétaire. */
+  device: boolean
+}
+export type Device = { id: number; name: string; seenAt: string; current: boolean }
 
 /** `total` est le montant payé : prix × quantité, moins la remise de la ligne et sa part de la remise sur le total. */
 export type SaleLine = {

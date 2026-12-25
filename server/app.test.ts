@@ -11,12 +11,13 @@ import { priceOrder, taxBreakdown } from '../shared/money.ts'
 import type { BusinessType, Closing, Item, NextClosing, Sale, State } from '../shared/types.ts'
 import { createApi } from './app.ts'
 import { openDb } from './db.ts'
+import { openDevices } from './devices.ts'
 
 let server: Server
 let base: string
 
 beforeEach(async () => {
-  const app = express().use('/api', createApi(openDb(':memory:')))
+  const app = express().use('/api', createApi(openDb(':memory:'), 'essai', openDevices(openDb(':memory:'))))
   await new Promise<void>((ok) => (server = app.listen(0, '127.0.0.1', () => ok())))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`
 })
@@ -331,13 +332,22 @@ describe('boutique', () => {
   })
 
   test('la sauvegarde téléchargée est une base complète', async () => {
-    const res = await fetch(`${base}/backup`)
+    const items = (await state()).items.length
+    // Sans code gérant, personne ne prouve qui il est.
+    expect((await fetch(`${base}/backup`)).status).toBe(403)
+    const created = await fetch(`${base}/sellers`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Afi', code: '1234', role: 'gerant' }),
+    })
+    const cookie = created.headers.getSetCookie()[0].split(';')[0]
+    const res = await fetch(`${base}/backup`, { headers: { cookie } })
     expect(res.headers.get('content-disposition')).toMatch(/caisse-\d{4}-\d\d-\d\d\.db/)
     const dir = mkdtempSync(join(tmpdir(), 'caisse-test-'))
     const file = join(dir, 'copie.db')
     writeFileSync(file, Buffer.from(await res.arrayBuffer()))
     const copy = new DatabaseSync(file)
-    expect(copy.prepare('SELECT count(*) AS n FROM items').get()).toEqual({ n: (await state()).items.length })
+    expect(copy.prepare('SELECT count(*) AS n FROM items').get()).toEqual({ n: items })
     copy.close()
     rmSync(dir, { recursive: true })
     expect((await fetch(`${base}/backup`, { headers: { origin: 'https://ailleurs.example' } })).status).toBe(403)
