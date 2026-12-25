@@ -1,4 +1,4 @@
-import { ChartBarIcon, CheckCircleIcon, DownloadSimpleIcon, GearSixIcon, PackageIcon, PaletteIcon, QuestionIcon, ShoppingCartIcon, StorefrontIcon, WifiSlashIcon, type Icon } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon, ChartBarIcon, CheckCircleIcon, DownloadSimpleIcon, GearSixIcon, PackageIcon, PaletteIcon, QuestionIcon, ShoppingCartIcon, StorefrontIcon, WifiSlashIcon, type Icon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { CartLine, Discount, State } from '../shared/types.ts'
 import welcome from './accueil.webp'
@@ -52,6 +52,13 @@ function Toast({ notice }: { notice: { text: string } | null }) {
   )
 }
 
+/** Vrai si le serveur a reçu une nouvelle version depuis l'ouverture de cette page. */
+async function isOutdated() {
+  const page = await fetch('/').then((res) => (res.ok ? res.text() : ''), () => '')
+  const files = [...document.querySelectorAll('head :is([src^="/assets/"], [href^="/assets/"])')]
+  return page.includes('id="root"') && files.some((f) => !page.includes(f.getAttribute('src') ?? f.getAttribute('href')!))
+}
+
 export function App() {
   const [state, setState] = useState<State | null>(null)
   const [error, setError] = useState('')
@@ -63,6 +70,7 @@ export function App() {
   const [notice, setNotice] = useState<{ text: string } | null>(null)
   const [offline, setOffline] = useState(false)
   const [pending, setPending] = useState(pendingSales)
+  const [outdated, setOutdated] = useState(false)
 
   /** Relit les données. `done` confirme à l'écran ce qui vient d'être enregistré. */
   const refresh = useCallback(async (done?: string) => {
@@ -97,7 +105,11 @@ export function App() {
     void refresh()
     const lock = () => void refresh()
     // Un autre appareil a pu vendre entre-temps.
-    const again = () => void (document.visibilityState === 'visible' && refresh())
+    const again = () => {
+      if (document.visibilityState !== 'visible') return
+      void refresh()
+      void isOutdated().then(setOutdated)
+    }
     const timer = setInterval(again, 30_000)
     window.addEventListener('caisse-verrouillee', lock)
     window.addEventListener('online', lock)
@@ -160,8 +172,9 @@ export function App() {
     )
 
   // Ouvrir un autre commerce recharge la page : une commande en cours serait perdue.
+  const unsaved = cart.dirty && cart.lines.length > 0
   const leave = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (!cart.dirty || !cart.lines.length) return
+    if (!unsaved) return
     e.preventDefault()
     setSwitching(false)
     setLeaving(e.currentTarget.href)
@@ -214,6 +227,21 @@ export function App() {
         ))}
       </nav>
       <Toast notice={notice} />
+      {outdated && (
+        <p className="offline" role="status">
+          <ArrowsClockwiseIcon aria-hidden />
+          {unsaved ? (
+            <span>Nouvelle version prête. Terminez d'abord la commande en cours.</span>
+          ) : (
+            <>
+              <span>Nouvelle version prête.</span>
+              <button className="quiet" onClick={() => location.reload()}>
+                Mettre à jour
+              </button>
+            </>
+          )}
+        </p>
+      )}
       {(offline || pending.length > 0) && (
         <p className="offline" role="status">
           <WifiSlashIcon aria-hidden />

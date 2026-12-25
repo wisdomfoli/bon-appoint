@@ -448,4 +448,22 @@ test('sans connexion, la caisse se rouvre, vend, puis envoie la vente', async ({
   await page.getByRole('button', { name: 'Ventes' }).click()
   await page.getByRole('button', { name: /^F-\d{4}-0002$/ }).click()
   await expect(page.getByText(`Ticket provisoire ${reference}`).first()).toBeVisible()
+
+  // Une nouvelle version arrive sur le serveur : la caisse le dit, sans faire perdre la commande en cours.
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Caisse', exact: true }).click()
+  await savon.click()
+  const home = (url: URL) => url.pathname === '/'
+  await context.route(home, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: (await response.text()).replaceAll('/assets/index-', '/assets/index-nouveau-') })
+  })
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByText("Terminez d'abord la commande en cours.")).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Mettre à jour' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Enlever un Savon' }).click()
+  await page.getByRole('button', { name: 'Mettre à jour' }).click()
+  await context.unroute(home)
+  await expect(savon).toBeVisible()
+  await expect(page.getByText('Nouvelle version prête.')).toHaveCount(0)
 })
