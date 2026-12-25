@@ -1424,16 +1424,20 @@ summary + .form {
   flex-direction: column;
   gap: 0.9rem;
   min-width: 0;
-  height: 122dvh;
-  margin-top: -4dvh;
-  animation: shelf 0.5s var(--ease-out) backwards;
+  height: 244dvh;
+  padding-bottom: 0.9rem;
+  /* Le départ négatif décale les colonnes, même quand le défilement est arrêté. */
+  animation: shelf 70s linear -3s infinite;
 }
 .showcase > div:nth-child(2) {
-  margin-top: -16dvh;
-  --from: -1.5rem;
+  animation-delay: -26s;
+  animation-direction: reverse;
 }
 .showcase > div:nth-child(3) {
-  margin-top: -9dvh;
+  animation-delay: -10s;
+}
+.showcase:hover > div {
+  animation-play-state: paused;
 }
 .showcase img {
   flex: 1;
@@ -1446,14 +1450,13 @@ summary + .form {
   filter: brightness(0.957);
 }
 @keyframes shelf {
-  from {
-    opacity: 0;
-    transform: translateY(var(--from, 1.5rem));
+  to {
+    transform: var(--shift, translateY(-50%));
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .showcase > div {
-    animation: none;
+    animation-play-state: paused;
   }
 }
 /* L'enseigne : on doit savoir d'un coup d'œil à quel commerce est la caisse. */
@@ -1536,12 +1539,10 @@ summary + .form {
     flex: none;
     flex-direction: row;
     gap: 0.6rem;
-    width: 116%;
+    width: 232%;
     height: 6.25rem;
-    margin: 0 0 0 -4%;
-  }
-  .showcase > div:nth-child(2) {
-    margin: 0 0 0 -13%;
+    padding: 0 0.6rem 0 0;
+    --shift: translateX(-50%);
   }
   .showcase > div:nth-child(3) {
     display: none;

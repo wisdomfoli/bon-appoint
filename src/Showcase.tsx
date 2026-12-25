@@ -13,8 +13,9 @@ export const Showcase = ({ type }: { type: BusinessType | 'tous' }) => (
   <div className="showcase" aria-hidden>
     {SHELVES[type].map((shelf) => (
       <div key={shelf[0]}>
-        {shelf.map((image) => (
-          <img key={image} src={imageUrl({ image, name: '' })} alt="" />
+        {/* Deux fois la même suite : le défilement reprend au début sans qu'on le voie. */}
+        {[...shelf, ...shelf].map((image, i) => (
+          <img key={i} src={imageUrl({ image, name: '' })} alt="" />
         ))}
       </div>
     ))}
