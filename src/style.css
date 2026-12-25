@@ -1751,6 +1751,11 @@ dialog[open] {
 dialog::backdrop {
   background: rgb(22 24 29 / 0.5);
 }
+/* Image en grand : tout l'écran derrière se floute, menu et formulaire compris. */
+dialog:has(> .large)::backdrop {
+  background: rgb(22 24 29 / 0.6);
+  backdrop-filter: blur(16px);
+}
 dialog > header {
   position: sticky;
   top: 0;
