@@ -3,6 +3,7 @@ import { ForgottenPassword, LinkDevice, SignIn, SignUp } from './Account.tsx'
 import { commerceId } from './api.ts'
 import { App } from './App.tsx'
 import { Commerces } from './Commerces.tsx'
+import { Home } from './Home.tsx'
 import { forgetStates } from './offline.ts'
 
 export function Root() {
@@ -34,6 +35,8 @@ export function Root() {
   if (location.pathname === '/mot-de-passe') return <ForgottenPassword />
   if (location.pathname === '/connexion') return <SignIn onOpen={() => location.assign('/')} />
   if (removed || location.pathname === '/appareil') return <LinkDevice removed={removed} />
+  // Un lien de confirmation périmé revient ici avec « ?error=… » : la connexion l'explique.
+  if (signedOut && !commerceId() && !new URLSearchParams(location.search).has('error')) return <Home />
   if (signedOut) return <SignIn onOpen={() => setSignedOut(false)} />
   return commerceId() ? <App /> : <Commerces />
 }

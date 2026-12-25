@@ -151,7 +151,7 @@ export function SignUp() {
           Un lien vient de partir à <b>{sent}</b>. Ouvrez-le dans les 24 heures pour confirmer votre adresse et entrer.
         </p>
         <p>
-          Rien reçu, ou déjà un compte ? <a href="/">Connectez-vous</a> : si l'adresse reste à confirmer, un nouveau lien part.
+          Rien reçu, ou déjà un compte ? <a href="/connexion">Connectez-vous</a> : si l'adresse reste à confirmer, un nouveau lien part.
         </p>
       </Page>
     )
@@ -159,7 +159,7 @@ export function SignUp() {
     return (
       <Page title="Il faut une invitation">
         <p>Bon Appoint s'ouvre sur invitation pour l'instant. Ouvrez le lien complet que vous avez reçu.</p>
-        <a href="/">J'ai déjà un compte</a>
+        <a href="/connexion">J'ai déjà un compte</a>
       </Page>
     )
   return (
@@ -175,7 +175,7 @@ export function SignUp() {
         <Email />
         <Password create />
       </Form>
-      <a href="/">J'ai déjà un compte</a>
+      <a href="/connexion">J'ai déjà un compte</a>
     </Page>
   )
 }
@@ -186,7 +186,7 @@ export function ForgottenPassword() {
     return (
       <Page title={token() ? 'Mot de passe changé' : 'Regardez vos messages'}>
         <p>{done}</p>
-        <a className="button" href="/">
+        <a className="button" href="/connexion">
           Se connecter
         </a>
       </Page>
@@ -218,7 +218,7 @@ export function ForgottenPassword() {
       >
         <Email />
       </Form>
-      <a href="/">Revenir à la connexion</a>
+      <a href="/connexion">Revenir à la connexion</a>
     </Page>
   )
 }

@@ -104,6 +104,8 @@ export function Commerces() {
   const totals = new Map<Currency, number>()
   for (const c of active) totals.set(c.currency, (totals.get(c.currency) ?? 0) + c.today)
 
+  // Rien tant qu'on ne sait pas si un compte est ouvert : un visiteur verrait passer « Mes commerces ».
+  if (!list && !error) return null
   return (
     <main className="commerces">
       <header className="head">

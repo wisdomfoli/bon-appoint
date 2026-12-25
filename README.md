@@ -40,7 +40,7 @@ Un double-clic sur `Caisse.command` (Mac) ou `Caisse.bat` (Windows 10 ou plus r�
 | `npm run importer -- chemin/caisse.db adresse@exemple.com` | Reprend une ancienne caisse dans un compte |
 | `npm run codes:effacer -- "Nom"` | Retire tous les vendeurs d'un commerce, si le gérant a oublié son code |
 
-Variables facultatives : `PORT` (4300 par défaut) et `CAISSE_DATA` (dossier des données, `data` par défaut).
+Variables facultatives : `PORT` (4300 par défaut), `CAISSE_DATA` (dossier des données, `data` par défaut) et `VITE_WHATSAPP`, le numéro du bouton « Demander un accès » de la page d'accueil. Il s'écrit en chiffres avec l'indicatif du pays, dans un fichier `.env.local`. Sans lui, le bouton n'apparaît pas.
 
 ## Appareils des vendeurs
 

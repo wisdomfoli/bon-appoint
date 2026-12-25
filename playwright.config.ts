@@ -19,6 +19,6 @@ export default defineConfig({
     command: `node -e "fs.rmSync('${data}', { recursive: true, force: true }); fs.mkdirSync('${data}')" && npm start > "${data}/journal.txt"`,
     url: `http://localhost:${port}/api/auth/ok`,
     timeout: 180_000,
-    env: { PORT: port, CAISSE_DATA: data },
+    env: { VITE_WHATSAPP: '22800000000', PORT: port, CAISSE_DATA: data },
   },
 })

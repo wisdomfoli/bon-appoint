@@ -11,7 +11,7 @@ let password = 'mangue-verte-42'
 
 const lastLink = () => readFileSync(`${data}/journal.txt`, 'utf8').match(/http:\/\/localhost:\d+\/\S*(verify-email|mot-de-passe)\S+/g)?.at(-1) ?? ''
 async function signIn(page: Page) {
-  await page.goto('/')
+  await page.goto('/connexion')
   await page.getByLabel('Adresse mail').fill(EMAIL)
   await page.getByLabel('Mot de passe', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Se connecter' }).click()
@@ -36,6 +36,17 @@ test('invitation, inscription, confirmation et mot de passe oublié', async ({ p
   await expect(page.getByText('Ajoutez votre premier commerce')).toBeVisible()
 
   await page.getByRole('button', { name: 'Se déconnecter' }).click()
+  // Un visiteur voit la page d'accueil, pas « Mes commerces ».
+  await expect(page.getByRole('heading', { name: 'même quand la connexion coupe' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Demander un accès' }).first()).toHaveAttribute('href', /^https:\/\/wa\.me\/22800000000\?text=Bonjour/)
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 720 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `accueil à ${width} px`).toBeLessThanOrEqual(width)
+  }
+  await page.goto('/?error=INVALID_TOKEN')
+  await expect(page.getByText("Ce lien de confirmation n'est plus valable.")).toBeVisible()
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Se connecter' }).click()
   await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click()
   await page.getByLabel('Adresse mail').fill(EMAIL)
   await page.getByRole('button', { name: 'Envoyer le lien' }).click()
@@ -347,6 +358,7 @@ test("un appareil autorisé n'ouvre que sa caisse, jusqu'à ce qu'on le retire",
   const tablet = await (await browser.newContext({ locale: 'fr-FR', viewport: { width: 820, height: 1180 } })).newPage()
   const home = new URL('/', page.url()).href
   await tablet.goto(home)
+  await tablet.getByRole('link', { name: 'Se connecter' }).click()
   await tablet.getByRole('link', { name: /Relier cet appareil/ }).click()
   await tablet.getByLabel("Code de l'appareil").fill('BCDF GHJK')
   await tablet.getByLabel("Nom de l'appareil").fill('Tablette du comptoir')
